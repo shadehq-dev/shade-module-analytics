@@ -1,21 +1,21 @@
+import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import type { ServiceContext } from '../../../platform/context'
-import * as tables from '../../../exports/tables'
-import { createTestDatabase, TEST_DATABASE_URL, type TestDatabase } from '../../../platform/db/testing'
-import { noopHooks } from '../../../platform/hooks'
-import { createVault } from '../../../platform/vault'
-import { SYSTEM_ACTOR_ID } from '../../audit/server/audit'
-import { createAnalyticsSite, deleteAnalyticsSite, getAnalytics, isAnalyticsOn, listAnalyticsSites, recordHit, updateAnalyticsSettings } from './analytics'
+import { SYSTEM_ACTOR_ID, tables, type ServiceContext } from '@shadecms/plugin-sdk/server'
+import { createTestDatabase, createVault, loadPlugins, noopHooks, TEST_DATABASE_URL, type TestDatabase } from '@shadecms/plugin-sdk/testing'
+import analytics from '../plugin'
+import { analyticsDaily, analyticsReferrers, analyticsSeen, analyticsSites } from './analytics.sql'
+import { createAnalyticsSite, deleteAnalyticsSite, getAnalytics, listAnalyticsSites, recordHit } from './analytics'
 
 const FIREFOX = 'Mozilla/5.0 (Windows NT 10.0; rv:131.0) Gecko/20100101 Firefox/131.0'
 const SAFARI = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile Safari/604.1'
 
 describe.skipIf(!TEST_DATABASE_URL)('analytics', () => {
   let test: TestDatabase
-  let deploys: string[]
 
   beforeAll(async () => {
     test = await createTestDatabase()
+    // Its tables come from its own migrations, as when an instance loads it.
+    await loadPlugins([analytics], { db: test.db, migrate: true, pluginDirs: { analytics: fileURLToPath(new URL('..', import.meta.url)) } })
     await test.db.insert(tables.settings).values({
       id: 1,
       values: { siteName: 'Voorbeeld', siteUrl: 'https://example.org', languages: { default: 'nl', others: [] }, defaultSeo: { titleTemplate: '%s' } } as never
@@ -25,13 +25,11 @@ describe.skipIf(!TEST_DATABASE_URL)('analytics', () => {
     await test.drop()
   })
   beforeEach(async () => {
-    deploys = []
-    await test.db.delete(tables.analyticsDaily)
-    await test.db.delete(tables.analyticsSeen)
-    await test.db.delete(tables.analyticsReferrers)
+    await test.db.delete(analyticsDaily)
+    await test.db.delete(analyticsSeen)
+    await test.db.delete(analyticsReferrers)
     await test.db.delete(tables.publicPaths)
-    await test.db.delete(tables.serviceSettings)
-    await test.db.delete(tables.analyticsSites)
+    await test.db.delete(analyticsSites)
   })
 
   const ctx = (role: 'admin' | 'editor' | 'ai' | null = 'admin'): ServiceContext => ({
@@ -41,7 +39,7 @@ describe.skipIf(!TEST_DATABASE_URL)('analytics', () => {
     get storage(): never {
       throw new Error('unused')
     },
-    deploy: { request: reason => void deploys.push(reason), flush: async () => {} },
+    deploy: { request: () => {}, flush: async () => {} },
     hooks: noopHooks,
     vault: createVault('a-test-secret-that-is-long-enough-to-use'),
     publicUrl: 'https://cms.example.org'
@@ -52,15 +50,7 @@ describe.skipIf(!TEST_DATABASE_URL)('analytics', () => {
   const hit = (path: string, ip: string, userAgent: string, when: Date, referrer?: string) =>
     recordHit(ctx(null), { path, ...(referrer ? { referrer } : {}) }, { ip, userAgent }, when)
 
-  it('is switched on by admins, and the site rebuilds', async () => {
-    await expect(updateAnalyticsSettings(ctx('editor'), { enabled: true })).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    await updateAnalyticsSettings(ctx(), { enabled: true })
-    expect(await isAnalyticsOn(test.db)).toBe(true)
-    expect(deploys).toEqual(['Analytics switched on'])
-  })
-
   it('counts views, and visitors once a day, without keeping who they are', async () => {
-    await updateAnalyticsSettings(ctx(), { enabled: true })
     await hit('/', '203.0.113.1', FIREFOX, day1, 'https://www.google.com/search?q=voorbeeld')
     await hit('/over-ons?utm=x#team', '203.0.113.1', FIREFOX, day1)
     await hit('/', '203.0.113.1', FIREFOX, day1)
@@ -76,14 +66,12 @@ describe.skipIf(!TEST_DATABASE_URL)('analytics', () => {
     // Links from the site itself are not referrers.
     expect(report.referrers).toEqual([{ host: 'google.com', views: 1 }])
 
-    const seen = await test.db.select().from(tables.analyticsSeen)
+    const seen = await test.db.select().from(analyticsSeen)
     expect(seen.every(row => row.day === '2026-10-13')).toBe(true)
     expect(JSON.stringify(seen)).not.toContain('203.0.113.1')
   })
 
-  it('ignores bots, its own pages, and everything while switched off', async () => {
-    await hit('/', '203.0.113.1', FIREFOX, day1)
-    await updateAnalyticsSettings(ctx(), { enabled: true })
+  it('ignores bots and the site’s own tools', async () => {
     await hit('/', '203.0.113.2', 'Mozilla/5.0 (compatible; Googlebot/2.1)', day1)
     await hit('/preview', '203.0.113.3', FIREFOX, day1)
     await hit('/account', '203.0.113.3', FIREFOX, day1)
@@ -93,7 +81,6 @@ describe.skipIf(!TEST_DATABASE_URL)('analytics', () => {
   })
 
   it('counts only addresses the site has, once it knows them', async () => {
-    await updateAnalyticsSettings(ctx(), { enabled: true })
     await test.db.insert(tables.publicPaths).values([{ key: 'home:nl', path: '/' }, { key: 'about:nl', path: '/over-ons' }])
     await hit('/over-ons/', '203.0.113.1', FIREFOX, day1)
     await hit('/made-up-by-a-script', '203.0.113.1', FIREFOX, day1)
@@ -110,7 +97,7 @@ describe.skipIf(!TEST_DATABASE_URL)('analytics', () => {
     await expect(createAnalyticsSite(ctx(), { name: 'Again', address: 'https://shop.example.org' })).rejects.toMatchObject({ code: 'CONFLICT' })
     expect((await listAnalyticsSites(ctx('editor'))).map(site => site.name)).toEqual(['Shop'])
 
-    // Own analytics are off: the other site counts anyway, from its own origin only, any path.
+    // From its own origin only, any path.
     const send = (origin: string | null, path = '/products/boat', key = shop.key) =>
       recordHit(ctx(null), { path, site: key, referrer: 'https://www.google.com/' }, { ip: '203.0.113.1', userAgent: FIREFOX, origin }, day1)
     await send('https://shop.example.org')
@@ -128,6 +115,6 @@ describe.skipIf(!TEST_DATABASE_URL)('analytics', () => {
 
     await deleteAnalyticsSite(ctx(), shop.id)
     await expect(getAnalytics(ctx(), { days: 7, site: shop.id }, day1)).rejects.toMatchObject({ code: 'NOT_FOUND' })
-    expect(await test.db.select().from(tables.analyticsDaily)).toEqual([])
+    expect(await test.db.select().from(analyticsDaily)).toEqual([])
   })
 })

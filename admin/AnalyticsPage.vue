@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import type { AnalyticsReport, AnalyticsSite } from '../../shared/analytics'
+import type { AnalyticsReport, AnalyticsSite } from '../shared/analytics'
 
 /**
  * Site analytics (decision 0012): page views and visitors per day, the most visited pages and the sites visitors
- * came from. Counted by SHADE itself, without cookies, so the site needs no cookie banner for it. Admins switch
- * it on; the site then rebuilds with the counting script. Other sites can be counted too (decision 0041): registered
- * here with their address, they get a script tag; the picker shows one site at a time.
+ * came from. Counted by SHADE itself, without cookies, so the site needs no cookie banner for it. Counting runs while
+ * the plugin is on (Plugins; the site then rebuilds with its head part, decision 0047). Other sites can be counted
+ * too (decision 0041): registered here with their address, they get a script tag; the picker shows one site at a time.
  */
 const { t, locale } = useI18n()
 const can = useCan()
@@ -15,15 +15,15 @@ useSeoMeta({ title: () => t('analytics.title') })
 const days = ref<7 | 30 | 90>(30)
 /** `own` for SHADE's own site, else a registered site's id. */
 const site = ref('own')
-const { data: report, refresh } = await useFetch<AnalyticsReport>('/api/analytics', { query: computed(() => ({ days: days.value, ...(site.value === 'own' ? {} : { site: site.value }) })) })
-const { data: sites, refresh: refreshSites } = await useFetch<AnalyticsSite[]>('/api/analytics/sites', { default: () => [] })
+const { data: report } = await useFetch<AnalyticsReport>('/api/plugins/analytics/report', { query: computed(() => ({ days: days.value, ...(site.value === 'own' ? {} : { site: site.value }) })) })
+const { data: sites, refresh: refreshSites } = await useFetch<AnalyticsSite[]>('/api/plugins/analytics/sites', { default: () => [] })
 const siteItems = computed(() => [{ label: t('analytics.sites.own'), value: 'own' }, ...sites.value.map(item => ({ label: item.name, value: item.id }))])
 
 const adding = ref(false)
 const newSite = reactive({ name: '', address: '' })
 async function addSite() {
   try {
-    const created = await $fetch<AnalyticsSite>('/api/analytics/sites', { method: 'POST', body: { ...newSite } })
+    const created = await $fetch<AnalyticsSite>('/api/plugins/analytics/sites', { method: 'POST', body: { ...newSite } })
     adding.value = false
     Object.assign(newSite, { name: '', address: '' })
     await refreshSites()
@@ -36,23 +36,13 @@ const confirm = useConfirm()
 async function removeSite(item: AnalyticsSite) {
   const ok = await confirm({ title: t('analytics.sites.removeTitle', { name: item.name }), description: t('analytics.sites.removeDescription'), confirmLabel: t('common.actions.delete'), danger: true })
   if (!ok) return
-  await $fetch(`/api/analytics/sites/${item.id}`, { method: 'DELETE' })
+  await $fetch(`/api/plugins/analytics/sites/${item.id}`, { method: 'DELETE' })
   if (site.value === item.id) site.value = 'own'
   await refreshSites()
 }
 async function copy(text: string) {
   await navigator.clipboard.writeText(text)
   toast.add({ title: t('analytics.sites.copied'), color: 'success' })
-}
-
-async function setEnabled(enabled: boolean) {
-  try {
-    await $fetch('/api/analytics/settings', { method: 'PUT', body: { enabled } })
-    await refresh()
-    toast.add({ title: enabled ? t('analytics.switchedOn') : t('analytics.switchedOff'), description: t('analytics.rebuilds'), color: 'success' })
-  } catch (error) {
-    toast.add({ title: t('analytics.switchFailed'), description: apiErrorMessage(error), color: 'error' })
-  }
 }
 
 const number = (value: number) => new Intl.NumberFormat(locale.value).format(value)
@@ -90,19 +80,9 @@ const periods = computed(() => [7, 30, 90].map(value => ({ label: t('analytics.d
 
     <template #body>
       <div v-if="report" class="mx-auto flex w-full max-w-4xl flex-col gap-6">
-        <UPageCard
-          v-if="!report.site"
-          :title="t('analytics.counting')"
-          :description="t('analytics.intro')"
-          variant="subtle"
-        >
-          <USwitch
-            :model-value="report.enabled"
-            :label="t('analytics.on')"
-            :disabled="!can('settings.update')"
-            @update:model-value="setEnabled($event)"
-          />
-        </UPageCard>
+        <p v-if="!report.site" class="text-sm text-muted">
+          {{ t('analytics.intro') }}
+        </p>
 
         <div class="grid gap-4 sm:grid-cols-2">
           <UPageCard variant="subtle">

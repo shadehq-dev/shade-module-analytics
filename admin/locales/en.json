@@ -1,15 +1,10 @@
 {
   "analytics": {
+    "sidebar": "Analytics",
     "title": "Analytics",
     "period": "Period",
     "days": "Last {count} days",
-    "counting": "Counting visits",
-    "intro": "SHADE counts page views itself: no cookies, no IP addresses stored, nothing shared with other companies, so no cookie banner is needed for it. Visitors are recognised within one day only. Browsers that ask not to be tracked are not counted.",
-    "on": "Count page views",
-    "switchedOn": "Analytics are on",
-    "switchedOff": "Analytics are off",
-    "rebuilds": "The site is rebuilt to include or leave out the counting.",
-    "switchFailed": "Could not switch analytics",
+    "intro": "SHADE counts page views itself: no cookies, no IP addresses stored, nothing shared with other companies, so no cookie banner is needed for it. Visitors are recognised within one day only. Browsers that ask not to be tracked are not counted. Counting stops when the plugin is switched off; the counts stay.",
     "views": "Page views",
     "visitors": "Visitors",
     "visitorsHelp": "Counted per day and added up: someone who comes back on another day counts again.",
@@ -40,6 +35,12 @@
       "removeDescription": "Its counts are deleted. The script tag on that site then does nothing.",
       "lastHit": "Last page view: {when}",
       "noHits": "No page views yet"
+    },
+    "retention": {
+      "visitors": "Analytics: recognising a visitor",
+      "visitorsHelp": "Visitors are recognised for one day only; the next day nothing is left that links visits to them.",
+      "counts": "Analytics: page views and referrers per day",
+      "countsHelp": "Counts only, no visitors. Counted from the day itself."
     }
   }
 }

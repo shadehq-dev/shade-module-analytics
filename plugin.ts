@@ -1,0 +1,67 @@
+import { lt } from 'drizzle-orm'
+import { definePlugin, localParts, readSiteSettings } from '@shadecms/plugin-sdk/server'
+import { analyticsDaily, analyticsReferrers, analyticsSeen, analyticsSites } from './server/analytics.sql'
+import { routes } from './server/routes'
+
+export * from './shared/analytics'
+
+/**
+ * Analytics: page views of the site, and of other sites the business registers, counted by SHADE itself without
+ * cookies (decisions 0012, 0041; a plugin since decision 0047). Switched on like any plugin: while it is on, the
+ * site's pages send a page view (its site part's head) and the counts show under Analytics.
+ */
+export default definePlugin({
+  name: 'analytics',
+  version: '0.1.0',
+  shade: '^0.1.0',
+  description: 'Page views without cookies: of the site, and of other sites with a script tag.',
+
+  db: {
+    tables: { analyticsSites, analyticsDaily, analyticsSeen, analyticsReferrers },
+    migrationsFolder: 'migrations'
+  },
+
+  server: { routes },
+
+  admin: {
+    locales: 'admin/locales',
+    pages: [
+      { path: '/plugins/analytics/analytics', name: 'analytics', file: 'admin/AnalyticsPage.vue' }
+    ],
+    sidebar: [
+      { label: 'analytics.sidebar', icon: 'i-lucide-chart-column', to: '/plugins/analytics/analytics', requires: 'site.read' }
+    ]
+  },
+
+  // Counts, not people (decision 0024): nothing here is personal data, so there is no `personalData` part.
+  retention: [
+    {
+      // A visitor is recognised for one day only (decision 0012). Earlier days' hashes go also on days without hits;
+      // a hit only cleans up when it comes in.
+      key: 'visitors',
+      label: 'analytics.retention.visitors',
+      help: 'analytics.retention.visitorsHelp',
+      defaultDays: 1,
+      minDays: 1,
+      fixed: true,
+      purge: async (db, _before, now) => {
+        const today = localParts(now, (await readSiteSettings(db)).timeZone).date
+        return (await db.delete(analyticsSeen).where(lt(analyticsSeen.day, today)).returning({ day: analyticsSeen.day })).length
+      }
+    },
+    {
+      // Page views and referrers per day: counts, but a row per page per day.
+      key: 'counts',
+      label: 'analytics.retention.counts',
+      help: 'analytics.retention.countsHelp',
+      defaultDays: 730,
+      minDays: 90,
+      purge: async (db, before) => {
+        const day = localParts(before, (await readSiteSettings(db)).timeZone).date
+        const daily = await db.delete(analyticsDaily).where(lt(analyticsDaily.day, day)).returning({ day: analyticsDaily.day })
+        const referrers = await db.delete(analyticsReferrers).where(lt(analyticsReferrers.day, day)).returning({ day: analyticsReferrers.day })
+        return daily.length + referrers.length
+      }
+    }
+  ]
+})

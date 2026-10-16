@@ -1,0 +1,60 @@
+import { parseInput, type PluginRoute } from '@shadecms/plugin-sdk/server'
+import { AnalyticsHit, AnalyticsQuery, CreateAnalyticsSiteInput } from '../shared/analytics'
+import { createAnalyticsSite, deleteAnalyticsSite, getAnalytics, listAnalyticsSites, recordHit } from './analytics'
+import { SCRIPT } from './script'
+
+const noContent = () => new Response(null, { status: 204 })
+
+/**
+ * Thin: parse, call the service, answer. `public` routes are served at /api/v1/visitor/analytics/* (the site's head
+ * part and other sites' script tags), the rest at /api/plugins/analytics/* (the admin).
+ */
+export const routes: PluginRoute[] = [
+  {
+    // A page view. Sent with sendBeacon as text, so no CORS preflight. Answers 204 whatever the body (a malformed one
+    // is ignored, not an error); 429 only when rate-limited. Another site's hits count only from its own origin.
+    method: 'POST',
+    path: '/hit',
+    auth: 'public',
+    rateLimit: { limit: 120, windowMs: 60_000, key: 'ip' },
+    handler: async (ctx, request) => {
+      const parsed = AnalyticsHit.safeParse(request.body)
+      if (parsed.success) {
+        await recordHit(ctx, parsed.data, { ip: request.ip, userAgent: request.headers['user-agent'] ?? null, origin: request.headers.origin ?? null })
+      }
+      return noContent()
+    }
+  },
+  {
+    // The script other sites include (decision 0041), loadable from their pages.
+    method: 'GET',
+    path: '/script.js',
+    auth: 'public',
+    crossOrigin: true,
+    rateLimit: { limit: 600, windowMs: 60_000, key: 'ip' },
+    handler: async () => new Response(SCRIPT, { headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'public, max-age=3600' } })
+  },
+  {
+    method: 'GET',
+    path: '/report',
+    handler: (ctx, request) => getAnalytics(ctx, parseInput(AnalyticsQuery, request.query))
+  },
+  {
+    method: 'GET',
+    path: '/sites',
+    handler: ctx => listAnalyticsSites(ctx)
+  },
+  {
+    method: 'POST',
+    path: '/sites',
+    handler: (ctx, request) => createAnalyticsSite(ctx, parseInput(CreateAnalyticsSiteInput, request.body))
+  },
+  {
+    method: 'DELETE',
+    path: '/sites/:id',
+    handler: async (ctx, request) => {
+      await deleteAnalyticsSite(ctx, request.params.id ?? '')
+      return noContent()
+    }
+  }
+]

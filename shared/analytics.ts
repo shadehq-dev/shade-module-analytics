@@ -2,11 +2,9 @@ import * as z from 'zod'
 
 /*
  * Site analytics (decision 0012): page views, visitors per day and where they came from, counted by SHADE itself.
- * No cookies, no IP addresses, nothing sent to another company, so no cookie banner is needed for it.
+ * No cookies, no IP addresses, nothing sent to another company, so no cookie banner is needed for it. On while the
+ * plugin is on (decision 0047).
  */
-
-export const AnalyticsSettings = z.object({ enabled: z.boolean() })
-export type AnalyticsSettings = z.infer<typeof AnalyticsSettings>
 
 /** What the site's script sends for one page view. Untrusted. */
 export const AnalyticsHit = z.object({
@@ -48,7 +46,6 @@ export type CreateAnalyticsSiteInput = z.infer<typeof CreateAnalyticsSiteInput>
 export interface AnalyticsReport {
   /** The registered site shown, or null for SHADE's own site. */
   site: { id: string, name: string } | null
-  enabled: boolean
   days: number
   totals: { views: number, visitors: number }
   /** Every day of the period, oldest first, zeros included. */
