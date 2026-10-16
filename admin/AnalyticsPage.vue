@@ -34,7 +34,7 @@ async function addSite() {
 }
 const confirm = useConfirm()
 async function removeSite(item: AnalyticsSite) {
-  const ok = await confirm({ title: t('analytics.sites.removeTitle', { name: item.name }), description: t('analytics.sites.removeDescription'), confirmLabel: t('common.actions.delete'), danger: true })
+  const ok = await confirm({ title: t('analytics.sites.removeTitle', { name: item.name }), description: t('analytics.sites.removeDescription'), confirmLabel: t('analytics.sites.delete'), danger: true })
   if (!ok) return
   await $fetch(`/api/plugins/analytics/sites/${item.id}`, { method: 'DELETE' })
   if (site.value === item.id) site.value = 'own'

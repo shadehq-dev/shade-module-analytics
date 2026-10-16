@@ -34,7 +34,8 @@
       "removeTitle": "Stoppen met tellen van {name}?",
       "removeDescription": "De tellingen worden verwijderd. De scripttag op die site doet daarna niets meer.",
       "lastHit": "Laatste weergave: {when}",
-      "noHits": "Nog geen weergaven"
+      "noHits": "Nog geen weergaven",
+      "delete": "Stoppen en verwijderen"
     },
     "retention": {
       "visitors": "Statistieken: een bezoeker herkennen",

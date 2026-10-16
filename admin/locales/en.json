@@ -34,7 +34,8 @@
       "removeTitle": "Stop counting {name}?",
       "removeDescription": "Its counts are deleted. The script tag on that site then does nothing.",
       "lastHit": "Last page view: {when}",
-      "noHits": "No page views yet"
+      "noHits": "No page views yet",
+      "delete": "Stop and delete"
     },
     "retention": {
       "visitors": "Analytics: recognising a visitor",
