@@ -1,6 +1,5 @@
+import { createdAt, id, tables } from '@shadecms/plugin-sdk/server'
 import { date, index, integer, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core'
-import { createdAt, id } from '../../../platform/db/columns'
-import { users } from '../../users/server/users.sql'
 
 /*
  * Site analytics (decision 0012): counts, not people. No cookies and no IP addresses are stored; a visitor is
@@ -18,7 +17,7 @@ export const analyticsSites = pgTable('analytics_sites', {
   origin: text('origin').notNull().unique(),
   /** Public: in the script tag. Names the site, proves nothing on its own (the origin does). */
   key: text('key').notNull().unique(),
-  createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+  createdBy: uuid('created_by').references(() => tables.users.id, { onDelete: 'set null' }),
   createdAt: createdAt(),
   lastHitAt: timestamp('last_hit_at', { withTimezone: true })
 })

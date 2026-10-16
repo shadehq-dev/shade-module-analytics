@@ -1,0 +1,20 @@
+---
+import type { SiteHeadProps } from '@shadecms/plugin-sdk/site'
+
+type Props = SiteHeadProps
+
+// In every page's <head> while the plugin is on (decision 0047); never in the editors' preview of drafts.
+const { visitorApiUrl, preview } = Astro.props
+---
+{!preview && (
+  <script is:inline data-api={visitorApiUrl}>
+    // Page views, counted by the site's own CMS: no cookies, nothing stored about the visitor (decision 0012).
+    // Browsers that ask not to be tracked are not counted.
+    (() => {
+      if (navigator.doNotTrack === '1' || navigator.globalPrivacyControl) return
+      const api = document.currentScript?.dataset.api ?? ''
+      const body = JSON.stringify({ path: location.pathname, referrer: document.referrer || undefined })
+      navigator.sendBeacon?.(`${api}/api/v1/visitor/analytics/hit`, new Blob([body], { type: 'text/plain' }))
+    })()
+  </script>
+)}

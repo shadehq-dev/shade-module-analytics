@@ -1,0 +1,84 @@
+import { expect, test } from '@playwright/test'
+
+/*
+ * The admin, against SHADE's test instance with this plugin installed as a package (SHADE's e2e/plugin-config.ts).
+ * Run with `pnpm test:e2e` after building SHADE. The plugin is switched on like any plugin.
+ */
+test.beforeEach(async ({ page }) => {
+  expect((await page.request.put('/api/plugins/catalog/analytics/enabled', { data: { enabled: true } })).ok()).toBe(true)
+})
+
+const BROWSER = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/605.1.15 Version/18.0 Safari/605.1.15'
+
+test('counts a page view and shows it', async ({ page }) => {
+  // A page view, as the site's head part sends it (from an ordinary browser).
+  const path = `/test-${Date.now()}`
+  const sent = await page.request.post('/api/v1/visitor/analytics/hit', {
+    headers: { 'content-type': 'text/plain', 'user-agent': BROWSER },
+    data: JSON.stringify({ path, referrer: 'https://www.example.org/links' })
+  })
+  expect(sent.status()).toBe(204)
+  // A malformed body is ignored, not an error.
+  expect((await page.request.post('/api/v1/visitor/analytics/hit', { headers: { 'content-type': 'text/plain', 'user-agent': BROWSER }, data: 'not json' })).status()).toBe(204)
+
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Analytics', exact: true }).click()
+  await expect(page).toHaveURL(/\/plugins\/analytics\/analytics$/)
+  await page.getByRole('combobox', { name: 'Period' }).click()
+  await page.getByRole('option', { name: 'Last 90 days' }).click()
+  await expect(page.getByTestId('analytics-pages')).toContainText(path)
+  await expect(page.getByText('example.org')).toBeVisible()
+})
+
+/*
+ * Other sites (decision 0041): registered on the analytics screen, counted from their own address only.
+ */
+test('counts the page views of another registered site', async ({ page }) => {
+  const stamp = Date.now()
+  const origin = `https://shop-${stamp}.example.test`
+  await page.goto('/plugins/analytics/analytics')
+  const card = page.getByTestId('analytics-sites')
+  await card.getByRole('button', { name: 'Add a site' }).click()
+  await card.getByLabel('Name').fill(`Shop ${stamp}`)
+  await card.getByLabel('Address').fill(`${origin}/`)
+  await card.getByRole('button', { name: 'Add', exact: true }).click()
+  const snippet = card.locator('code', { hasText: 'data-site="site_' })
+  await expect(snippet).toContainText('/api/v1/visitor/analytics/script.js')
+  const key = /data-site="([^"]+)"/.exec(await snippet.textContent() ?? '')![1]!
+
+  // The script it includes, loadable from that site.
+  const script = await page.request.get('/api/v1/visitor/analytics/script.js')
+  expect(script.headers()['cross-origin-resource-policy']).toBe('cross-origin')
+  expect(await script.text()).toContain('/api/v1/visitor/analytics/hit')
+
+  const send = (from: string) => page.request.post('/api/v1/visitor/analytics/hit', {
+    data: JSON.stringify({ path: '/products', site: key }),
+    headers: { 'content-type': 'text/plain', 'origin': from, 'user-agent': 'Mozilla/5.0 (Windows NT 10.0; rv:131.0) Gecko/20100101 Firefox/131.0' }
+  })
+  expect((await send(origin)).status()).toBe(204)
+  expect((await send('https://elsewhere.example.test')).status()).toBe(204)
+
+  await page.reload()
+  await page.getByRole('combobox', { name: 'Site' }).click()
+  await page.getByRole('option', { name: `Shop ${stamp}` }).click()
+  await expect(page.getByTestId('analytics-views')).toHaveText('1')
+  await expect(page.getByTestId('analytics-pages')).toContainText('/products')
+})
+
+test('lists its retention periods with SHADE’s, the visitors’ fixed at one day', async ({ page }) => {
+  await page.goto('/settings')
+  await expect(page.getByRole('spinbutton', { name: 'Analytics: recognising a visitor' })).toBeDisabled()
+  await expect(page.getByRole('spinbutton', { name: 'Analytics: page views and referrers per day' })).toHaveValue('730')
+})
+
+test('counts nothing while switched off, and its screen goes', async ({ page }) => {
+  // Switching off keeps the counts, so the name is confirmed (as on the Plugins screen).
+  expect((await page.request.post('/api/plugins/catalog/analytics/turn-off', { data: { confirm: 'analytics' } })).ok()).toBe(true)
+  await expect(async () => {
+    const sent = await page.request.post('/api/v1/visitor/analytics/hit', { headers: { 'content-type': 'text/plain', 'user-agent': BROWSER }, data: JSON.stringify({ path: '/' }) })
+    expect(sent.status()).toBe(404)
+  }).toPass({ timeout: 20_000 })
+  expect((await page.request.get('/api/plugins/analytics/report')).status()).toBe(404)
+  await page.goto('/')
+  await expect(page.getByRole('navigation').first().getByRole('link', { name: 'Analytics', exact: true })).toHaveCount(0)
+})

@@ -1,24 +1,14 @@
 import { randomBytes } from 'node:crypto'
 import { and, asc, count, desc, eq, gte, lt, ne, sql } from 'drizzle-orm'
 import type * as z from 'zod'
-import type { ServiceContext } from '../../../platform/context'
-import type { DbOrTx } from '../../../platform/db'
-import { conflict, notFound, parseInput } from '../../../platform/errors'
-import { assertCan } from '../../../platform/permissions'
-import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/server/audit'
-import { addDays, localParts } from '../../../platform/time'
-import { readServiceSettings, writeServiceSettings } from '../../services/server/settings'
-import { readSiteSettings } from '../../settings/server/settings'
-import { AnalyticsHit, AnalyticsQuery, AnalyticsSettings, CreateAnalyticsSiteInput, type AnalyticsReport, type AnalyticsSite } from '../shared/analytics'
-// What this part keeps about people, and for how long (privacy and retention, cleanup step 5).
-import './kept-data'
-import { registerService } from '../../services/server'
-import { publicPaths } from '../../redirects/server'
+import { addDays, assertCan, conflict, localParts, notFound, parseInput, readSiteSettings, recordAudit, SYSTEM_ACTOR_ID, tables, type ServiceContext } from '@shadecms/plugin-sdk/server'
+import { AnalyticsHit, AnalyticsQuery, CreateAnalyticsSiteInput, type AnalyticsReport, type AnalyticsSite } from '../shared/analytics'
 import { analyticsDaily, analyticsReferrers, analyticsSeen, analyticsSites } from './analytics.sql'
 
 /*
- * Site analytics (decision 0012). The site's script reports a page view (`recordHit`, public); editors read the
- * totals (`getAnalytics`). Privacy by construction:
+ * Site analytics (decision 0012). The site's head part reports a page view (`recordHit`, public); editors read the
+ * totals (`getAnalytics`). Counting happens while the plugin is on: its routes and head part go with its switch
+ * (decision 0047). Privacy by construction:
  * - no cookies; no IP address or browser string is stored;
  * - a visitor is recognised for one day by a keyed hash of IP, browser and the date, so not across days; those
  *   hashes are deleted the next day;
@@ -26,36 +16,12 @@ import { analyticsDaily, analyticsReferrers, analyticsSeen, analyticsSites } fro
  * Days are days in the site's time zone (site setting `timeZone`, Europe/Amsterdam by default).
  */
 
-const SERVICE = 'analytics'
-
-/** True when the site counts page views. */
-export async function isAnalyticsOn(db: DbOrTx): Promise<boolean> {
-  return AnalyticsSettings.safeParse((await readServiceSettings(db, SERVICE)).settings).data?.enabled ?? false
-}
-
-registerService({ name: SERVICE, enabled: isAnalyticsOn })
-
-/**
- * Switches analytics on or off. Permission `settings.update`. The site rebuilds: its script is only included
- * while analytics are on. Counts stay when switched off.
- */
-export async function updateAnalyticsSettings(ctx: ServiceContext, input: z.input<typeof AnalyticsSettings>): Promise<AnalyticsSettings> {
-  assertCan(ctx.actor, 'settings.update')
-  const settings = parseInput(AnalyticsSettings, input)
-  await ctx.db.transaction(async (tx) => {
-    await writeServiceSettings(tx, ctx, SERVICE, settings, {})
-    await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'service', targetId: SERVICE, summary: `Switched analytics ${settings.enabled ? 'on' : 'off'}` })
-  })
-  ctx.deploy.request(`Analytics switched ${settings.enabled ? 'on' : 'off'}`, ctx.actor?.id)
-  return settings
-}
-
 const BOTS = /bot|crawl|spider|slurp|preview|monitor|headless|lighthouse|curl|wget|python|httpclient|facebookexternalhit/i
 
 /**
  * Counts one page view. **Public**: no permission check. Ignored (without error) for bots and without a way to hash
  * (no vault), and:
- * - SHADE's own site (no `site`): while analytics are off, and for paths that are not the site's pages;
+ * - SHADE's own site (no `site`): for paths that are not the site's pages;
  * - another site (`site`, its key; decision 0041): unless the key is registered and the request comes from that
  *   site's origin (`client.origin`, the browser's `Origin` header).
  */
@@ -75,10 +41,9 @@ export async function recordHit(ctx: ServiceContext, input: z.input<typeof Analy
     ownHost = new URL(registered.origin).hostname.toLowerCase()
   } else {
     if (/^\/(preview|account|pagefind|_astro|_server-islands)(\/|$)/.test(path)) return
-    if (!await isAnalyticsOn(ctx.db)) return
     // Only addresses the site has (its published pages and item pages, `public_paths`): scripted hits cannot add
     // made-up paths. Until the first publish fills that list, every path counts.
-    const [paths] = await ctx.db.select({ total: count(), known: count(sql`case when ${publicPaths.path} = ${path} then 1 end`) }).from(publicPaths)
+    const [paths] = await ctx.db.select({ total: count(), known: count(sql`case when ${tables.publicPaths.path} = ${path} then 1 end`) }).from(tables.publicPaths)
     if (paths && paths.total > 0 && paths.known === 0) return
     ownHost = new URL(settings.siteUrl).hostname.toLowerCase()
   }
@@ -149,7 +114,6 @@ export async function getAnalytics(ctx: ServiceContext, query: z.input<typeof An
   })
   return {
     site: registered ? { id: registered.id, name: registered.name } : null,
-    enabled: await isAnalyticsOn(ctx.db),
     days,
     // Visitors per day add up: someone who came on two days counts twice (they are not recognised across days).
     totals: { views: daily.reduce((sum, row) => sum + row.views, 0), visitors: daily.reduce((sum, row) => sum + row.visitors, 0) },
