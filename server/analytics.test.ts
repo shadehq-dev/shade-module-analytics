@@ -1,7 +1,15 @@
 import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { SYSTEM_ACTOR_ID, tables, type ServiceContext } from '@shadecms/plugin-sdk/server'
-import { createTestDatabase, createVault, loadPlugins, noopHooks, TEST_DATABASE_URL, type TestDatabase } from '@shadecms/plugin-sdk/testing'
+import { SYSTEM_ACTOR_ID, type ServiceContext } from '@shadecms/plugin-sdk/server'
+import {
+  createTestDatabase,
+  createVault,
+  loadPlugins,
+  noopHooks,
+  tables,
+  TEST_DATABASE_URL,
+  type TestDatabase
+} from '@shadecms/plugin-sdk/testing'
 import analytics from '../plugin'
 import { analyticsDaily, analyticsReferrers, analyticsSeen, analyticsSites } from './analytics.sql'
 import { createAnalyticsSite, deleteAnalyticsSite, getAnalytics, listAnalyticsSites, recordHit } from './analytics'
