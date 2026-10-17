@@ -35,7 +35,10 @@
       "removeDescription": "Its counts are deleted. The script tag on that site then does nothing.",
       "lastHit": "Last page view: {when}",
       "noHits": "No page views yet",
-      "delete": "Stop and delete"
+      "delete": "Stop and delete",
+      "removed": "{name} removed",
+      "removeFailed": "Could not remove the site",
+      "cancel": "Cancel"
     },
     "retention": {
       "visitors": "Analytics: recognising a visitor",

@@ -15,7 +15,7 @@ useSeoMeta({ title: () => t('analytics.title') })
 const days = ref<7 | 30 | 90>(30)
 /** `own` for SHADE's own site, else a registered site's id. */
 const site = ref('own')
-const { data: report } = await useFetch<AnalyticsReport>('/api/plugins/analytics/report', { query: computed(() => ({ days: days.value, ...(site.value === 'own' ? {} : { site: site.value }) })) })
+const { data: report, error, status, refresh } = await useFetch<AnalyticsReport>('/api/plugins/analytics/report', { query: computed(() => ({ days: days.value, ...(site.value === 'own' ? {} : { site: site.value }) })) })
 const { data: sites, refresh: refreshSites } = await useFetch<AnalyticsSite[]>('/api/plugins/analytics/sites', { default: () => [] })
 const siteItems = computed(() => [{ label: t('analytics.sites.own'), value: 'own' }, ...sites.value.map(item => ({ label: item.name, value: item.id }))])
 
@@ -36,9 +36,14 @@ const confirm = useConfirm()
 async function removeSite(item: AnalyticsSite) {
   const ok = await confirm({ title: t('analytics.sites.removeTitle', { name: item.name }), description: t('analytics.sites.removeDescription'), confirmLabel: t('analytics.sites.delete'), danger: true })
   if (!ok) return
-  await $fetch(`/api/plugins/analytics/sites/${item.id}`, { method: 'DELETE' })
-  if (site.value === item.id) site.value = 'own'
-  await refreshSites()
+  try {
+    await $fetch(`/api/plugins/analytics/sites/${item.id}`, { method: 'DELETE' })
+    if (site.value === item.id) site.value = 'own'
+    await refreshSites()
+    toast.add({ title: t('analytics.sites.removed', { name: item.name }), color: 'success' })
+  } catch (failure) {
+    toast.add({ title: t('analytics.sites.removeFailed'), description: apiErrorMessage(failure), color: 'error' })
+  }
 }
 async function copy(text: string) {
   await navigator.clipboard.writeText(text)
@@ -58,28 +63,30 @@ const periods = computed(() => [7, 30, 90].map(value => ({ label: t('analytics.d
         <template #leading>
           <UDashboardSidebarCollapse />
         </template>
-        <template #right>
-          <USelect
-            v-if="sites.length"
-            v-model="site"
-            :items="siteItems"
-            value-key="value"
-            :aria-label="t('analytics.sites.pick')"
-            class="w-44"
-          />
-          <USelect
-            v-model="days"
-            :items="periods"
-            value-key="value"
-            :aria-label="t('analytics.period')"
-            class="w-36"
-          />
-        </template>
       </UDashboardNavbar>
+      <UDashboardToolbar>
+        <USelect
+          v-if="sites.length"
+          v-model="site"
+          :items="siteItems"
+          value-key="value"
+          :aria-label="t('analytics.sites.pick')"
+          class="w-44"
+        />
+        <USelect
+          v-model="days"
+          :items="periods"
+          value-key="value"
+          :aria-label="t('analytics.period')"
+          class="w-36"
+        />
+      </UDashboardToolbar>
     </template>
 
     <template #body>
-      <div v-if="report" class="mx-auto flex w-full max-w-4xl flex-col gap-6">
+      <ListError v-if="error" :error="error" @retry="refresh()" />
+      <ListLoading v-else-if="!report && status === 'pending'" />
+      <div v-else-if="report" class="mx-auto flex w-full max-w-4xl flex-col gap-6">
         <p v-if="!report.site" class="text-sm text-muted">
           {{ t('analytics.intro') }}
         </p>
@@ -119,7 +126,7 @@ const periods = computed(() => [7, 30, 90].map(value => ({ label: t('analytics.d
               :title="`${dayLabel(row.day)}: ${number(row.views)} ${t('analytics.viewsShort')}, ${number(row.visitors)} ${t('analytics.visitorsShort')}`"
             />
           </div>
-          <div class="flex justify-between text-xs text-muted">
+          <div v-if="report.daily.length" class="flex justify-between text-xs text-muted">
             <span>{{ dayLabel(report.daily[0]!.day) }}</span>
             <span>{{ dayLabel(report.daily[report.daily.length - 1]!.day) }}</span>
           </div>
@@ -130,23 +137,24 @@ const periods = computed(() => [7, 30, 90].map(value => ({ label: t('analytics.d
             <h2 class="font-semibold text-highlighted">
               {{ t('analytics.pages') }}
             </h2>
-            <table class="w-full text-sm" data-testid="analytics-pages">
+            <div class="overflow-x-auto">
+              <table class="w-full table-fixed text-sm" data-testid="analytics-pages">
               <thead class="text-left text-muted">
                 <tr>
                   <th class="py-1 font-normal">
                     {{ t('analytics.page') }}
                   </th>
-                  <th class="py-1 text-right font-normal">
+                  <th class="w-20 py-1 text-right font-normal">
                     {{ t('analytics.viewsShort') }}
                   </th>
-                  <th class="py-1 text-right font-normal" :title="t('analytics.visitorsHelp')">
+                  <th class="w-20 py-1 text-right font-normal" :title="t('analytics.visitorsHelp')">
                     {{ t('analytics.visitorsShort') }}
                   </th>
                 </tr>
               </thead>
               <tbody>
                 <tr v-for="row in report.pages" :key="row.path" class="border-t border-default">
-                  <td class="truncate py-1 font-mono">
+                  <td class="truncate py-1 font-mono" :title="row.path">
                     {{ row.path }}
                   </td>
                   <td class="py-1 text-right">
@@ -157,7 +165,8 @@ const periods = computed(() => [7, 30, 90].map(value => ({ label: t('analytics.d
                   </td>
                 </tr>
               </tbody>
-            </table>
+              </table>
+            </div>
             <p v-if="!report.pages.length" class="text-sm text-muted">
               {{ t('analytics.empty') }}
             </p>
@@ -168,7 +177,7 @@ const periods = computed(() => [7, 30, 90].map(value => ({ label: t('analytics.d
             </h2>
             <ul class="flex flex-col text-sm">
               <li v-for="row in report.referrers" :key="row.host" class="flex justify-between border-t border-default py-1">
-                <span>{{ row.host }}</span>
+                <span class="min-w-0 truncate" :title="row.host">{{ row.host }}</span>
                 <span>{{ number(row.views) }}</span>
               </li>
             </ul>
@@ -213,7 +222,7 @@ const periods = computed(() => [7, 30, 90].map(value => ({ label: t('analytics.d
                 />
               </div>
               <p class="text-xs text-muted">
-                {{ item.lastHitAt ? t('analytics.sites.lastHit', { when: new Date(item.lastHitAt).toLocaleString(locale) }) : t('analytics.sites.noHits') }}
+                {{ item.lastHitAt ? t('analytics.sites.lastHit', { when: formatDate(item.lastHitAt) }) : t('analytics.sites.noHits') }}
               </p>
             </li>
           </ul>
@@ -224,7 +233,10 @@ const periods = computed(() => [7, 30, 90].map(value => ({ label: t('analytics.d
             <UFormField :label="t('analytics.sites.address')" name="address" class="flex-1">
               <UInput v-model="newSite.address" placeholder="https://www.example.com" class="w-full" />
             </UFormField>
-            <UButton type="submit" :label="t('analytics.sites.add')" />
+            <div class="flex gap-2">
+              <UButton color="neutral" variant="ghost" :label="t('analytics.sites.cancel')" @click="adding = false" />
+              <UButton type="submit" :label="t('analytics.sites.add')" />
+            </div>
           </form>
           <UButton
             v-else-if="can('settings.update')"
