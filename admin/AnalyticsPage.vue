@@ -50,6 +50,8 @@ async function copy(text: string) {
   toast.add({ title: t('analytics.sites.copied'), color: 'success' })
 }
 
+// The admin's names reach a package's script, not its template (shade-plugin build): through a binding here.
+const dateTime = (value: string) => formatDate(value)
 const number = (value: number) => new Intl.NumberFormat(locale.value).format(value)
 const dayLabel = (day: string) => new Intl.DateTimeFormat(locale.value, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${day}T00:00:00Z`))
 const highest = computed(() => Math.max(1, ...(report.value?.daily ?? []).map(row => row.views)))
@@ -222,7 +224,7 @@ const periods = computed(() => [7, 30, 90].map(value => ({ label: t('analytics.d
                 />
               </div>
               <p class="text-xs text-muted">
-                {{ item.lastHitAt ? t('analytics.sites.lastHit', { when: formatDate(item.lastHitAt) }) : t('analytics.sites.noHits') }}
+                {{ item.lastHitAt ? t('analytics.sites.lastHit', { when: dateTime(item.lastHitAt) }) : t('analytics.sites.noHits') }}
               </p>
             </li>
           </ul>
