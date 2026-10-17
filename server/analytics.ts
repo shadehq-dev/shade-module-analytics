@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { and, asc, count, desc, eq, gte, lt, ne, sql } from 'drizzle-orm'
 import type * as z from 'zod'
-import { addDays, assertCan, conflict, localParts, notFound, parseInput, readSiteSettings, recordAudit, SYSTEM_ACTOR_ID, tables, type ServiceContext } from '@shadecms/plugin-sdk/server'
+import { addDays, assertCan, conflict, localParts, notFound, parseInput, isSitePath, readSiteSettings, recordAudit, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadecms/plugin-sdk/server'
 import { AnalyticsHit, AnalyticsQuery, CreateAnalyticsSiteInput, type AnalyticsReport, type AnalyticsSite } from '../shared/analytics'
 import { analyticsDaily, analyticsReferrers, analyticsSeen, analyticsSites } from './analytics.sql'
 
@@ -43,8 +43,7 @@ export async function recordHit(ctx: ServiceContext, input: z.input<typeof Analy
     if (/^\/(preview|account|pagefind|_astro|_server-islands)(\/|$)/.test(path)) return
     // Only addresses the site has (its published pages and item pages, `public_paths`): scripted hits cannot add
     // made-up paths. Until the first publish fills that list, every path counts.
-    const [paths] = await ctx.db.select({ total: count(), known: count(sql`case when ${tables.publicPaths.path} = ${path} then 1 end`) }).from(tables.publicPaths)
-    if (paths && paths.total > 0 && paths.known === 0) return
+    if (!(await isSitePath(ctx.db, path))) return
     ownHost = new URL(settings.siteUrl).hostname.toLowerCase()
   }
 
