@@ -35,7 +35,10 @@
       "removeDescription": "De tellingen worden verwijderd. De scripttag op die site doet daarna niets meer.",
       "lastHit": "Laatste weergave: {when}",
       "noHits": "Nog geen weergaven",
-      "delete": "Stoppen en verwijderen"
+      "delete": "Stoppen en verwijderen",
+      "removed": "{name} verwijderd",
+      "removeFailed": "De site kon niet worden verwijderd",
+      "cancel": "Annuleren"
     },
     "retention": {
       "visitors": "Statistieken: een bezoeker herkennen",
