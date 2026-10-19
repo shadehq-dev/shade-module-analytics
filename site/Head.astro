@@ -8,7 +8,7 @@ const { visitorApiUrl, preview } = Astro.props
 ---
 {!preview && (
   <script is:inline data-api={visitorApiUrl}>
-    // Page views, counted by the site's own CMS: no cookies, nothing stored about the visitor (decision 0012).
+    // Page views, counted by the site's own SHADE instance: no cookies, nothing stored about the visitor (decision 0012).
     // Browsers that ask not to be tracked are not counted.
     (() => {
       if (navigator.doNotTrack === '1' || navigator.globalPrivacyControl) return
