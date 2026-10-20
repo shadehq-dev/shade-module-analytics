@@ -1,3 +1,5 @@
+<picture><source media="(prefers-color-scheme: dark)" srcset=".github/brand/shade-logo-white.svg"><img src=".github/brand/shade-logo-ink.svg" alt="SHADE" height="40"></picture>
+
 # Analytics
 
 A SHADE plugin (`analytics`): page views of the website, and of other sites the business registers, counted by SHADE
