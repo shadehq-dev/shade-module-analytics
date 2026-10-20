@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { and, asc, count, desc, eq, gte, lt, ne, sql } from 'drizzle-orm'
 import type * as z from 'zod'
-import { addDays, assertCan, conflict, localParts, notFound, parseInput, isSitePath, readSiteSettings, recordAudit, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadecms/plugin-sdk/server'
+import { addDays, assertCan, conflict, localParts, notFound, parseInput, isSitePath, readSiteSettings, recordAudit, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import { AnalyticsHit, AnalyticsQuery, CreateAnalyticsSiteInput, type AnalyticsReport, type AnalyticsSite } from '../shared/analytics'
 import { analyticsDaily, analyticsReferrers, analyticsSeen, analyticsSites } from './analytics.sql'
 

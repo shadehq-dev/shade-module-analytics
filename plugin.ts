@@ -1,5 +1,5 @@
 import { lt } from 'drizzle-orm'
-import { definePlugin, localParts, readSiteSettings } from '@shadecms/plugin-sdk/server'
+import { definePlugin, localParts, readSiteSettings } from '@shadestack/plugin-sdk/server'
 import { analyticsDaily, analyticsReferrers, analyticsSeen, analyticsSites } from './server/analytics.sql'
 import { routes } from './server/routes'
 

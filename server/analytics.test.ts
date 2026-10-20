@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { SYSTEM_ACTOR_ID, type ServiceContext } from '@shadecms/plugin-sdk/server'
+import { SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import {
   createTestDatabase,
   createVault,
@@ -9,7 +9,7 @@ import {
   tables,
   TEST_DATABASE_URL,
   type TestDatabase
-} from '@shadecms/plugin-sdk/testing'
+} from '@shadestack/plugin-sdk/testing'
 import analytics from '../plugin'
 import { analyticsDaily, analyticsReferrers, analyticsSeen, analyticsSites } from './analytics.sql'
 import { createAnalyticsSite, deleteAnalyticsSite, getAnalytics, listAnalyticsSites, recordHit } from './analytics'
@@ -50,7 +50,7 @@ describe.skipIf(!TEST_DATABASE_URL)('analytics', () => {
     deploy: { request: () => {}, flush: async () => {} },
     hooks: noopHooks,
     vault: createVault('a-test-secret-that-is-long-enough-to-use'),
-    publicUrl: 'https://cms.example.org'
+    publicUrl: 'https://admin.example.org'
   })
 
   const day1 = new Date('2026-10-12T10:00:00Z')
@@ -101,7 +101,7 @@ describe.skipIf(!TEST_DATABASE_URL)('analytics', () => {
     await expect(createAnalyticsSite(ctx('editor'), { name: 'Shop', address: 'https://shop.example.org/' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
     const shop = await createAnalyticsSite(ctx(), { name: 'Shop', address: 'https://shop.example.org/products?x=1' })
     expect(shop).toMatchObject({ name: 'Shop', origin: 'https://shop.example.org', lastHitAt: null })
-    expect(shop.snippet).toBe(`<script defer src="https://cms.example.org/api/v1/visitor/analytics/script.js" data-site="${shop.key}"></script>`)
+    expect(shop.snippet).toBe(`<script defer src="https://admin.example.org/api/v1/visitor/analytics/script.js" data-site="${shop.key}"></script>`)
     await expect(createAnalyticsSite(ctx(), { name: 'Again', address: 'https://shop.example.org' })).rejects.toMatchObject({ code: 'CONFLICT' })
     expect((await listAnalyticsSites(ctx('editor'))).map(site => site.name)).toEqual(['Shop'])
 
