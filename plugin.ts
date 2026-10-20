@@ -7,7 +7,7 @@ export * from './shared/analytics'
 
 /**
  * Analytics: page views of the site, and of other sites the business registers, counted by SHADE itself without
- * cookies (decisions 0012, 0041; a plugin since decision 0047). Switched on like any plugin: while it is on, the
+ * cookies (decision 0018; a plugin since decision 0018). Switched on like any plugin: while it is on, the
  * site's pages send a page view (its site part's head) and the counts show under Analytics.
  */
 export default definePlugin({
@@ -33,10 +33,10 @@ export default definePlugin({
     ]
   },
 
-  // Counts, not people (decision 0024): nothing here is personal data, so there is no `personalData` part.
+  // Counts, not people (decision 0020): nothing here is personal data, so there is no `personalData` part.
   retention: [
     {
-      // A visitor is recognised for one day only (decision 0012). Earlier days' hashes go also on days without hits;
+      // A visitor is recognised for one day only (decision 0018). Earlier days' hashes go also on days without hits;
       // a hit only cleans up when it comes in.
       key: 'visitors',
       label: 'analytics.retention.visitors',

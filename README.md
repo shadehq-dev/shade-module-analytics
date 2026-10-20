@@ -4,10 +4,10 @@
 
 A SHADE plugin (`analytics`): page views of the website, and of other sites the business registers, counted by SHADE
 itself. No cookies, no IP addresses stored, nothing shared with another company, so no cookie banner is needed for
-it; a visitor is recognised within one day only, and browsers that ask not to be tracked are not counted (decisions
-0012 and 0041). It uses SHADE only through `@shadestack/plugin-sdk`, and works with SHADE `^0.1.0`.
+it; a visitor is recognised within one day only, and browsers that ask not to be tracked are not counted (decision
+0018). It uses SHADE only through `@shadestack/plugin-sdk`, and works with SHADE `^0.1.0`.
 
-Until October 2026 it was part of SHADE's core (`shade/features/analytics`); decision 0047 made it a plugin. This
+Until October 2026 it was part of SHADE's core (`shade/features/analytics`); decision 0018 made it a plugin. This
 repository keeps that folder's history; earlier history is in SHADE's repository.
 
 ## What it does

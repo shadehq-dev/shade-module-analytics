@@ -1,9 +1,9 @@
 import * as z from 'zod'
 
 /*
- * Site analytics (decision 0012): page views, visitors per day and where they came from, counted by SHADE itself.
+ * Site analytics (decision 0018): page views, visitors per day and where they came from, counted by SHADE itself.
  * No cookies, no IP addresses, nothing sent to another company, so no cookie banner is needed for it. On while the
- * plugin is on (decision 0047).
+ * plugin is on (decision 0018).
  */
 
 /** What the site's script sends for one page view. Untrusted. */
@@ -12,7 +12,7 @@ export const AnalyticsHit = z.object({
   path: z.string().max(500),
   /** `document.referrer`, if any. */
   referrer: z.string().max(2000).optional(),
-  /** Another site's key (decision 0041); SHADE's own site sends none. */
+  /** Another site's key (decision 0018); SHADE's own site sends none. */
   site: z.string().max(64).optional()
 })
 export type AnalyticsHit = z.infer<typeof AnalyticsHit>
@@ -20,11 +20,11 @@ export type AnalyticsHit = z.infer<typeof AnalyticsHit>
 export const AnalyticsQuery = z.object({
   /** How many days back, today included. */
   days: z.coerce.number().int().refine(days => [7, 30, 90].includes(days), 'One of 7, 30 or 90').default(30),
-  /** A registered site's id (decision 0041); SHADE's own site when missing. */
+  /** A registered site's id (decision 0018); SHADE's own site when missing. */
   site: z.uuid().optional()
 })
 
-/** Another site whose page views SHADE counts (decision 0041). */
+/** Another site whose page views SHADE counts (decision 0018). */
 export interface AnalyticsSite {
   id: string
   name: string

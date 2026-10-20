@@ -1,5 +1,5 @@
 /**
- * The script other sites include (decision 0041): it reads its own key (`data-site`) and address, and sends each page
+ * The script other sites include (decision 0018): it reads its own key (`data-site`) and address, and sends each page
  * view the way SHADE's own site does: a beacon as text, no cookies, nothing when the browser asks not to be tracked.
  */
 export const SCRIPT = `(() => {

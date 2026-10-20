@@ -97,7 +97,7 @@ describe.skipIf(!TEST_DATABASE_URL)('analytics', () => {
     expect(report.pages.map(page => page.path)).toEqual(['/over-ons'])
   })
 
-  it('counts another site registered with a key, only from its own address (decision 0041)', async () => {
+  it('counts another site registered with a key, only from its own address (decision 0018)', async () => {
     await expect(createAnalyticsSite(ctx('editor'), { name: 'Shop', address: 'https://shop.example.org/' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
     const shop = await createAnalyticsSite(ctx(), { name: 'Shop', address: 'https://shop.example.org/products?x=1' })
     expect(shop).toMatchObject({ name: 'Shop', origin: 'https://shop.example.org', lastHitAt: null })
