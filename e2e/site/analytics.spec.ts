@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
-import { PREVIEW_FILE } from '@shadecms/e2e/site-paths'
+import { PREVIEW_FILE } from '@shadestack/e2e/site-paths'
 
 /*
  * The head part on SHADE's built site, with this plugin installed and on (SHADE's e2e/plugin-config.ts). Run with

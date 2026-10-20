@@ -1,4 +1,4 @@
-import { parseInput, type PluginRoute } from '@shadecms/plugin-sdk/server'
+import { parseInput, type PluginRoute } from '@shadestack/plugin-sdk/server'
 import { AnalyticsHit, AnalyticsQuery, CreateAnalyticsSiteInput } from '../shared/analytics'
 import { createAnalyticsSite, deleteAnalyticsSite, getAnalytics, listAnalyticsSites, recordHit } from './analytics'
 import { SCRIPT } from './script'
