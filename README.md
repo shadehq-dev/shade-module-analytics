@@ -41,7 +41,7 @@ pnpm test:site   # its head part on SHADE's built site
 ```
 
 The browser tests need SHADE built first (`pnpm --dir ../../shade build`, or `pnpm build` in `shade/apps/admin`
-and `shade/apps/api`) and Postgres (`SHADE_TEST_DATABASE_URL`). Its Dutch error messages are in
+and `shade/apps/api`), Postgres (`SHADE_TEST_DATABASE_URL`) and Redis (SHADE's test Redis, which starts on its own while Docker runs; or `E2E_REDIS_URL`). Its Dutch error messages are in
 `admin/locales/errors.nl.json`, next to its admin texts.
 
 ## Releasing it
