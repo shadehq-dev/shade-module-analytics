@@ -15,6 +15,8 @@ export default definePlugin({
   version: '0.1.0',
   shade: '^0.1.0',
   description: 'Page views without cookies: of the site, and of other sites with a script tag.',
+  // What it may do (SHADE decision 0008): its public routes (the counter and its script) and the admin's.
+  capabilities: { http: {} },
 
   db: {
     tables: { analyticsSites, analyticsDaily, analyticsSeen, analyticsReferrers },
