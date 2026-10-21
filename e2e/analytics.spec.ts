@@ -31,7 +31,7 @@ test('counts a page view and shows it', async ({ page }) => {
 })
 
 /*
- * Other sites (decision 0041): registered on the analytics screen, counted from their own address only.
+ * Other sites (decision 0018): registered on the analytics screen, counted from their own address only.
  */
 test('counts the page views of another registered site', async ({ page }) => {
   const stamp = Date.now()

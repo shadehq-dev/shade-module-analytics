@@ -26,7 +26,7 @@ export const routes: PluginRoute[] = [
     }
   },
   {
-    // The script other sites include (decision 0041), loadable from their pages.
+    // The script other sites include (decision 0018), loadable from their pages.
     method: 'GET',
     path: '/script.js',
     auth: 'public',

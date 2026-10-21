@@ -2,10 +2,10 @@
 import type { AnalyticsReport, AnalyticsSite } from '../shared/analytics'
 
 /**
- * Site analytics (decision 0012): page views and visitors per day, the most visited pages and the sites visitors
+ * Site analytics (decision 0018): page views and visitors per day, the most visited pages and the sites visitors
  * came from. Counted by SHADE itself, without cookies, so the site needs no cookie banner for it. Counting runs while
- * the plugin is on (Plugins; the site then rebuilds with its head part, decision 0047). Other sites can be counted
- * too (decision 0041): registered here with their address, they get a script tag; the picker shows one site at a time.
+ * the plugin is on (Plugins; the site then rebuilds with its head part, decision 0018). Other sites can be counted
+ * too (decision 0018): registered here with their address, they get a script tag; the picker shows one site at a time.
  */
 const { t, locale } = useI18n()
 const can = useCan()
@@ -189,7 +189,7 @@ const periods = computed(() => [7, 30, 90].map(value => ({ label: t('analytics.d
           </section>
         </div>
 
-        <!-- Other sites (decision 0041): counted with a script tag, only from their own address. -->
+        <!-- Other sites (decision 0018): counted with a script tag, only from their own address. -->
         <UPageCard
           :title="t('analytics.sites.title')"
           :description="t('analytics.sites.intro')"

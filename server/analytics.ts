@@ -6,9 +6,9 @@ import { AnalyticsHit, AnalyticsQuery, CreateAnalyticsSiteInput, type AnalyticsR
 import { analyticsDaily, analyticsReferrers, analyticsSeen, analyticsSites } from './analytics.sql'
 
 /*
- * Site analytics (decision 0012). The site's head part reports a page view (`recordHit`, public); editors read the
+ * Site analytics (decision 0018). The site's head part reports a page view (`recordHit`, public); editors read the
  * totals (`getAnalytics`). Counting happens while the plugin is on: its routes and head part go with its switch
- * (decision 0047). Privacy by construction:
+ * (decision 0018). Privacy by construction:
  * - no cookies; no IP address or browser string is stored;
  * - a visitor is recognised for one day by a keyed hash of IP, browser and the date, so not across days; those
  *   hashes are deleted the next day;
@@ -22,7 +22,7 @@ const BOTS = /bot|crawl|spider|slurp|preview|monitor|headless|lighthouse|curl|wg
  * Counts one page view. **Public**: no permission check. Ignored (without error) for bots and without a way to hash
  * (no vault), and:
  * - SHADE's own site (no `site`): for paths that are not the site's pages;
- * - another site (`site`, its key; decision 0041): unless the key is registered and the request comes from that
+ * - another site (`site`, its key; decision 0018): unless the key is registered and the request comes from that
  *   site's origin (`client.origin`, the browser's `Origin` header).
  */
 export async function recordHit(ctx: ServiceContext, input: z.input<typeof AnalyticsHit>, client: { ip: string | null, userAgent: string | null, origin?: string | null }, now = new Date()): Promise<void> {
@@ -122,7 +122,7 @@ export async function getAnalytics(ctx: ServiceContext, query: z.input<typeof An
   }
 }
 
-// ── Other sites (decision 0041) ─────────────────────────────────────────────────────────────────────────────
+// ── Other sites (decision 0018) ─────────────────────────────────────────────────────────────────────────────
 
 type SiteRow = typeof analyticsSites.$inferSelect
 
