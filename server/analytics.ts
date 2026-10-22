@@ -127,7 +127,7 @@ export async function getAnalytics(ctx: ServiceContext, query: z.input<typeof An
 type SiteRow = typeof analyticsSites.$inferSelect
 
 function siteOf(row: SiteRow, publicUrl: string | undefined): AnalyticsSite {
-  const script = `${(publicUrl ?? '').replace(/\/+$/, '')}/api/v1/visitor/analytics/script.js`
+  const script = `${(publicUrl ?? '').replace(/\/+$/, '')}/api/v1/user/analytics/script.js`
   return {
     id: row.id,
     name: row.name,

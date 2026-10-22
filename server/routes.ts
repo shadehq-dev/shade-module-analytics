@@ -6,7 +6,7 @@ import { SCRIPT } from './script'
 const noContent = () => new Response(null, { status: 204 })
 
 /**
- * Thin: parse, call the service, answer. `public` routes are served at /api/v1/visitor/analytics/* (the site's head
+ * Thin: parse, call the service, answer. `public` routes are served at /api/v1/user/analytics/* (the site's head
  * part and other sites' script tags), the rest at /api/plugins/analytics/* (the admin).
  */
 export const routes: PluginRoute[] = [

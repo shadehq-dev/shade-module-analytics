@@ -12,9 +12,9 @@ repository keeps that folder's history; earlier history is in SHADE's repository
 
 ## What it does
 - **Counting**: while the plugin is on, its site part's head (`site/Head.astro`) sends each page view of the site as
-  a beacon to `POST /api/v1/visitor/analytics/hit` (rate-limited per IP). Only addresses the site has count.
+  a beacon to `POST /api/v1/user/analytics/hit` (rate-limited per IP). Only addresses the site has count.
 - **Other sites**: registered on the Analytics screen with their address, they get a script tag
-  (`GET /api/v1/visitor/analytics/script.js`, loadable from other origins); only views sent from that address count.
+  (`GET /api/v1/user/analytics/script.js`, loadable from other origins); only views sent from that address count.
 - **The screen**: *Analytics* in the admin (`/plugins/analytics/analytics`): views, visitors per day, the most
   visited pages and where visitors came from, over 7, 30 or 90 days. Reading needs `site.read`, adding or removing
   sites `settings.update`.

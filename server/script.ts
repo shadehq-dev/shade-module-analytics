@@ -9,7 +9,7 @@ export const SCRIPT = `(() => {
   const api = new URL(script.src).origin
   const send = () => {
     const body = JSON.stringify({ path: location.pathname, referrer: document.referrer || undefined, site })
-    navigator.sendBeacon && navigator.sendBeacon(api + '/api/v1/visitor/analytics/hit', new Blob([body], { type: 'text/plain' }))
+    navigator.sendBeacon && navigator.sendBeacon(api + '/api/v1/user/analytics/hit', new Blob([body], { type: 'text/plain' }))
   }
   send()
   // Sites that change pages without loading them (single-page apps) count each new address too.
