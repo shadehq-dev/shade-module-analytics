@@ -35,5 +35,5 @@ CREATE TABLE "analytics_sites" (
 	CONSTRAINT "analytics_sites_key_unique" UNIQUE("key")
 );
 --> statement-breakpoint
-ALTER TABLE "analytics_sites" ADD CONSTRAINT "analytics_sites_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "analytics_sites" ADD CONSTRAINT "analytics_sites_created_by_team_members_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."team_members"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "analytics_referrers_day_idx" ON "analytics_referrers" USING btree ("day");
