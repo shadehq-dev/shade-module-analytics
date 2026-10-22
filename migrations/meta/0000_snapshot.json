@@ -222,10 +222,10 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "analytics_sites_created_by_users_id_fk": {
-          "name": "analytics_sites_created_by_users_id_fk",
+        "analytics_sites_created_by_team_members_id_fk": {
+          "name": "analytics_sites_created_by_team_members_id_fk",
           "tableFrom": "analytics_sites",
-          "tableTo": "users",
+          "tableTo": "team_members",
           "columnsFrom": [
             "created_by"
           ],
