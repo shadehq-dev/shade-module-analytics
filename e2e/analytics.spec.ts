@@ -49,6 +49,8 @@ test('counts the page views of another registered site', async ({ page }) => {
   // The script it includes, loadable from that site.
   const script = await page.request.get('/api/v1/user/analytics/script.js')
   expect(script.headers()['cross-origin-resource-policy']).toBe('cross-origin')
+  // Its declared cache: an hour (decision 0010 point 22).
+  expect(script.headers()['cache-control']).toBe('public, max-age=3600')
   expect(await script.text()).toContain('/api/v1/user/analytics/hit')
 
   const send = (from: string) => page.request.post('/api/v1/user/analytics/hit', {
