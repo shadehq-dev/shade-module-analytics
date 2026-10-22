@@ -26,13 +26,15 @@ export const routes: PluginRoute[] = [
     }
   },
   {
-    // The script other sites include (decision 0018), loadable from their pages.
+    // The script other sites include (decision 0018), loadable from their pages, and kept by browsers for an hour: SHADE
+    // sets Cache-Control from `cache` (decision 0010 point 22).
     method: 'GET',
     path: '/script.js',
     auth: 'public',
     crossOrigin: true,
     rateLimit: { limit: 600, windowMs: 60_000, key: 'ip' },
-    handler: async () => new Response(SCRIPT, { headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'public, max-age=3600' } })
+    cache: { maxAgeSeconds: 3600 },
+    handler: async () => new Response(SCRIPT, { headers: { 'content-type': 'text/javascript; charset=utf-8' } })
   },
   {
     method: 'GET',
