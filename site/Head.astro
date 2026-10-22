@@ -4,17 +4,17 @@ import type { SiteHeadProps } from '@shadestack/plugin-sdk/site'
 type Props = SiteHeadProps
 
 // In every page's <head> while the plugin is on (decision 0018); never in the editors' preview of drafts.
-const { visitorApiUrl, preview } = Astro.props
+const { userApiUrl, preview } = Astro.props
 ---
 {!preview && (
-  <script is:inline data-api={visitorApiUrl}>
+  <script is:inline data-api={userApiUrl}>
     // Page views, counted by the site's own SHADE instance: no cookies, nothing stored about the visitor (decision 0018).
     // Browsers that ask not to be tracked are not counted.
     (() => {
       if (navigator.doNotTrack === '1' || navigator.globalPrivacyControl) return
       const api = document.currentScript?.dataset.api ?? ''
       const body = JSON.stringify({ path: location.pathname, referrer: document.referrer || undefined })
-      navigator.sendBeacon?.(`${api}/api/v1/visitor/analytics/hit`, new Blob([body], { type: 'text/plain' }))
+      navigator.sendBeacon?.(`${api}/api/v1/user/analytics/hit`, new Blob([body], { type: 'text/plain' }))
     })()
   </script>
 )}

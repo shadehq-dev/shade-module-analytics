@@ -101,7 +101,7 @@ describe.skipIf(!TEST_DATABASE_URL)('analytics', () => {
     await expect(createAnalyticsSite(ctx('editor'), { name: 'Shop', address: 'https://shop.example.org/' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
     const shop = await createAnalyticsSite(ctx(), { name: 'Shop', address: 'https://shop.example.org/products?x=1' })
     expect(shop).toMatchObject({ name: 'Shop', origin: 'https://shop.example.org', lastHitAt: null })
-    expect(shop.snippet).toBe(`<script defer src="https://admin.example.org/api/v1/visitor/analytics/script.js" data-site="${shop.key}"></script>`)
+    expect(shop.snippet).toBe(`<script defer src="https://admin.example.org/api/v1/user/analytics/script.js" data-site="${shop.key}"></script>`)
     await expect(createAnalyticsSite(ctx(), { name: 'Again', address: 'https://shop.example.org' })).rejects.toMatchObject({ code: 'CONFLICT' })
     expect((await listAnalyticsSites(ctx('editor'))).map(site => site.name)).toEqual(['Shop'])
 
