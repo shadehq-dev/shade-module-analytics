@@ -16,7 +16,7 @@ repository keeps that folder's history; earlier history is in SHADE's repository
 - **Other sites**: registered on the Analytics screen with their address, they get a script tag
   (`GET /api/v1/user/analytics/script.js`, loadable from other origins); only views sent from that address count.
 - **The screen**: *Analytics* in the admin (`/plugins/analytics/analytics`): views, visitors per day, the most
-  visited pages and where visitors came from, over 7, 30 or 90 days. Reading needs `site.read`, adding or removing
+  visited pages and where visitors came from, over 7, 30 or 90 days. Reading needs `content.read`, adding or removing
   sites `settings.update`.
 - **Retention**: a day's visitor hashes are deleted the next day (fixed); counts are kept 730 days by default (at
   least 90), set under *Settings → Data retention*.
