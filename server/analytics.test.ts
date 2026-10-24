@@ -50,7 +50,7 @@ describe.skipIf(!TEST_DATABASE_URL)('analytics', () => {
     rebuild: { request: () => {}, flush: async () => {} },
     hooks: noopHooks,
     vault: createVault('a-test-secret-that-is-long-enough-to-use'),
-    publicUrl: 'https://admin.example.org'
+    apiUrl: 'https://admin.example.org'
   })
 
   const day1 = new Date('2026-10-12T10:00:00Z')

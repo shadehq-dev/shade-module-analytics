@@ -126,8 +126,8 @@ export async function getAnalytics(ctx: ServiceContext, query: z.input<typeof An
 
 type SiteRow = typeof analyticsSites.$inferSelect
 
-function siteOf(row: SiteRow, publicUrl: string | undefined): AnalyticsSite {
-  const script = `${(publicUrl ?? '').replace(/\/+$/, '')}/api/v1/user/analytics/script.js`
+function siteOf(row: SiteRow, apiUrl: string | undefined): AnalyticsSite {
+  const script = `${(apiUrl ?? '').replace(/\/+$/, '')}/api/v1/user/analytics/script.js`
   return {
     id: row.id,
     name: row.name,
@@ -143,7 +143,7 @@ function siteOf(row: SiteRow, publicUrl: string | undefined): AnalyticsSite {
 export async function listAnalyticsSites(ctx: ServiceContext): Promise<AnalyticsSite[]> {
   assertCan(ctx.actor, 'content.read')
   const rows = await ctx.db.select().from(analyticsSites).orderBy(asc(analyticsSites.name))
-  return rows.map(row => siteOf(row, ctx.publicUrl))
+  return rows.map(row => siteOf(row, ctx.apiUrl))
 }
 
 /**
@@ -161,7 +161,7 @@ export async function createAnalyticsSite(ctx: ServiceContext, input: z.input<ty
     await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'analytics_site', targetId: created!.id, summary: `Started counting page views of ${name} (${origin})` })
     return created!
   })
-  return siteOf(row, ctx.publicUrl)
+  return siteOf(row, ctx.apiUrl)
 }
 
 /** Stops counting a site and deletes its counts. Permission `settings.update`. NOT_FOUND. Audit `settings.update`. */
