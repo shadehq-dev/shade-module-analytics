@@ -106,7 +106,7 @@ describe.skipIf(!TEST_DATABASE_URL)('analytics', () => {
     expect((await listAnalyticsSites(ctx('editor'))).map(site => site.name)).toEqual(['Shop'])
 
     // From its own origin only, any path.
-    const send = (origin: string | null, path = '/products/boat', key = shop.key) =>
+    const send = (origin: string | null, path = '/products/lamp', key = shop.key) =>
       recordHit(ctx(null), { path, site: key, referrer: 'https://www.google.com/' }, { ip: '203.0.113.1', userAgent: FIREFOX, origin }, day1)
     await send('https://shop.example.org')
     await send('https://shop.example.org', '/cart')
@@ -116,7 +116,7 @@ describe.skipIf(!TEST_DATABASE_URL)('analytics', () => {
 
     const report = await getAnalytics(ctx('editor'), { days: 7, site: shop.id }, day1)
     expect(report).toMatchObject({ site: { id: shop.id, name: 'Shop' }, totals: { views: 2, visitors: 1 }, referrers: [{ host: 'google.com', views: 2 }] })
-    expect(report.pages.map(page => page.path).sort()).toEqual(['/cart', '/products/boat'])
+    expect(report.pages.map(page => page.path).sort()).toEqual(['/cart', '/products/lamp'])
     // SHADE's own site has none of it.
     expect((await getAnalytics(ctx('editor'), { days: 7 }, day1)).totals.views).toBe(0)
     expect((await listAnalyticsSites(ctx()))[0]!.lastHitAt).toBe(day1.toISOString())
