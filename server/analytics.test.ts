@@ -26,7 +26,7 @@ describe.skipIf(!TEST_DATABASE_URL)('analytics', () => {
     await loadPlugins([analytics], { db: test.db, migrate: true, pluginDirs: { analytics: fileURLToPath(new URL('..', import.meta.url)) } })
     await test.db.insert(tables.settings).values({
       id: 1,
-      values: { siteName: 'Voorbeeld', siteUrl: 'https://example.org', languages: { default: 'nl', others: [] }, defaultSeo: { titleTemplate: '%s' } } as never
+      values: { siteName: 'Werf', siteUrl: 'https://example.org', languages: { default: 'nl', others: [] }, defaultSeo: { titleTemplate: '%s' } } as never
     })
   })
   afterAll(async () => {
@@ -59,7 +59,7 @@ describe.skipIf(!TEST_DATABASE_URL)('analytics', () => {
     recordHit(ctx(null), { path, ...(referrer ? { referrer } : {}) }, { ip, userAgent }, when)
 
   it('counts views, and visitors once a day, without keeping who they are', async () => {
-    await hit('/', '203.0.113.1', FIREFOX, day1, 'https://www.google.com/search?q=voorbeeld')
+    await hit('/', '203.0.113.1', FIREFOX, day1, 'https://www.google.com/search?q=werf')
     await hit('/over-ons?utm=x#team', '203.0.113.1', FIREFOX, day1)
     await hit('/', '203.0.113.1', FIREFOX, day1)
     await hit('/', '198.51.100.7', SAFARI, day1, 'https://example.org/over-ons')
