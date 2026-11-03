@@ -26,7 +26,7 @@ describe.skipIf(!TEST_DATABASE_URL)('analytics', () => {
     await loadPlugins([analytics], { db: test.db, migrate: true, pluginDirs: { analytics: fileURLToPath(new URL('..', import.meta.url)) } })
     await test.db.insert(tables.settings).values({
       id: 1,
-      values: { siteName: 'Werf', siteUrl: 'https://example.org', languages: { default: 'nl', others: [] }, defaultSeo: { titleTemplate: '%s' } } as never
+      values: { siteName: 'Voorbeeld', siteUrl: 'https://example.org', languages: { default: 'nl', others: [] }, defaultSeo: { titleTemplate: '%s' } } as never
     })
   })
   afterAll(async () => {
@@ -59,7 +59,7 @@ describe.skipIf(!TEST_DATABASE_URL)('analytics', () => {
     recordHit(ctx(null), { path, ...(referrer ? { referrer } : {}) }, { ip, userAgent }, when)
 
   it('counts views, and visitors once a day, without keeping who they are', async () => {
-    await hit('/', '203.0.113.1', FIREFOX, day1, 'https://www.google.com/search?q=werf')
+    await hit('/', '203.0.113.1', FIREFOX, day1, 'https://www.google.com/search?q=voorbeeld')
     await hit('/over-ons?utm=x#team', '203.0.113.1', FIREFOX, day1)
     await hit('/', '203.0.113.1', FIREFOX, day1)
     await hit('/', '198.51.100.7', SAFARI, day1, 'https://example.org/over-ons')
@@ -106,7 +106,7 @@ describe.skipIf(!TEST_DATABASE_URL)('analytics', () => {
     expect((await listAnalyticsSites(ctx('editor'))).map(site => site.name)).toEqual(['Shop'])
 
     // From its own origin only, any path.
-    const send = (origin: string | null, path = '/products/boat', key = shop.key) =>
+    const send = (origin: string | null, path = '/products/lamp', key = shop.key) =>
       recordHit(ctx(null), { path, site: key, referrer: 'https://www.google.com/' }, { ip: '203.0.113.1', userAgent: FIREFOX, origin }, day1)
     await send('https://shop.example.org')
     await send('https://shop.example.org', '/cart')
@@ -116,7 +116,7 @@ describe.skipIf(!TEST_DATABASE_URL)('analytics', () => {
 
     const report = await getAnalytics(ctx('editor'), { days: 7, site: shop.id }, day1)
     expect(report).toMatchObject({ site: { id: shop.id, name: 'Shop' }, totals: { views: 2, visitors: 1 }, referrers: [{ host: 'google.com', views: 2 }] })
-    expect(report.pages.map(page => page.path).sort()).toEqual(['/cart', '/products/boat'])
+    expect(report.pages.map(page => page.path).sort()).toEqual(['/cart', '/products/lamp'])
     // SHADE's own site has none of it.
     expect((await getAnalytics(ctx('editor'), { days: 7 }, day1)).totals.views).toBe(0)
     expect((await listAnalyticsSites(ctx()))[0]!.lastHitAt).toBe(day1.toISOString())
