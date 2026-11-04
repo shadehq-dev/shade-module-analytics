@@ -1,15 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/plugin-sdk/server'
-import {
-  createTestDatabase,
-  createVault,
-  loadPlugins,
-  noopHooks,
-  tables,
-  TEST_DATABASE_URL,
-  type TestDatabase
-} from '@shadestack/plugin-sdk/testing'
+import { tables, testInstance, TEST_DATABASE_URL, type TestInstance } from '@shadestack/plugin-sdk/testing'
 import analytics from '../plugin'
 import { analyticsDaily, analyticsReferrers, analyticsSeen, analyticsSites } from './analytics.sql'
 import { createAnalyticsSite, deleteAnalyticsSite, getAnalytics, listAnalyticsSites, recordHit } from './analytics'
@@ -18,20 +9,13 @@ const FIREFOX = 'Mozilla/5.0 (Windows NT 10.0; rv:131.0) Gecko/20100101 Firefox/
 const SAFARI = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile Safari/604.1'
 
 describe.skipIf(!TEST_DATABASE_URL)('analytics', () => {
-  let test: TestDatabase
+  let test: TestInstance
 
   beforeAll(async () => {
-    test = await createTestDatabase()
     // Its tables come from its own migrations, as when an instance loads it.
-    await loadPlugins([analytics], { db: test.db, migrate: true, pluginDirs: { analytics: fileURLToPath(new URL('..', import.meta.url)) } })
-    await test.db.insert(tables.settings).values({
-      id: 1,
-      values: { siteName: 'Voorbeeld', siteUrl: 'https://example.org', languages: { default: 'nl', others: [] }, defaultSeo: { titleTemplate: '%s' } } as never
-    })
+    test = await testInstance([analytics], { pluginDirs: { analytics: fileURLToPath(new URL('..', import.meta.url)) } })
   })
-  afterAll(async () => {
-    await test.drop()
-  })
+  afterAll(() => test.close())
   beforeEach(async () => {
     await test.db.delete(analyticsDaily)
     await test.db.delete(analyticsSeen)
@@ -40,18 +24,7 @@ describe.skipIf(!TEST_DATABASE_URL)('analytics', () => {
     await test.db.delete(analyticsSites)
   })
 
-  const ctx = (role: 'admin' | 'editor' | 'ai' | null = 'admin'): ServiceContext => ({
-    db: test.db,
-    actor: role ? { id: SYSTEM_ACTOR_ID, role, name: 'CLI' } : null,
-    via: role ? 'admin' : 'api',
-    get files(): never {
-      throw new Error('unused')
-    },
-    rebuild: { request: () => {}, flush: async () => {} },
-    hooks: noopHooks,
-    vault: createVault('a-test-secret-that-is-long-enough-to-use'),
-    apiUrl: 'https://admin.example.org'
-  })
+  const ctx = (role: 'admin' | 'editor' | 'ai' | null = 'admin') => test.ctx(role)
 
   const day1 = new Date('2026-10-12T10:00:00Z')
   const day2 = new Date('2026-10-13T10:00:00Z')
