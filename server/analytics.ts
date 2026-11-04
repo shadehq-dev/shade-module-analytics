@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { and, asc, count, desc, eq, gte, lt, ne, sql } from 'drizzle-orm'
 import type * as z from 'zod'
-import { addDays, assertCan, conflict, localParts, notFound, parseInput, isSitePath, readSiteSettings, recordAudit, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/plugin-sdk/server'
+import { addDays, assertCan, conflict, localParts, notFound, parseInput, isSitePath, readSiteSettings, recordAudit, type ServiceContext, teamMemberIdOf } from '@shadestack/plugin-sdk/server'
 import { AnalyticsHit, AnalyticsQuery, CreateAnalyticsSiteInput, type AnalyticsReport, type AnalyticsSite } from '../shared/analytics'
 import { analyticsDaily, analyticsReferrers, analyticsSeen, analyticsSites } from './analytics.sql'
 
@@ -157,7 +157,7 @@ export async function createAnalyticsSite(ctx: ServiceContext, input: z.input<ty
   const [taken] = await ctx.db.select({ id: analyticsSites.id }).from(analyticsSites).where(eq(analyticsSites.origin, origin))
   if (taken) throw conflict('This site is counted already')
   const row = await ctx.db.transaction(async (tx) => {
-    const [created] = await tx.insert(analyticsSites).values({ name, origin, key: `site_${randomBytes(12).toString('base64url')}`, createdBy: ctx.actor && ctx.actor.id !== SYSTEM_ACTOR_ID ? ctx.actor.id : null }).returning()
+    const [created] = await tx.insert(analyticsSites).values({ name, origin, key: `site_${randomBytes(12).toString('base64url')}`, createdBy: teamMemberIdOf(ctx) }).returning()
     await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'analytics_site', targetId: created!.id, summary: `Started counting page views of ${name} (${origin})` })
     return created!
   })
