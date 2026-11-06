@@ -100,6 +100,25 @@ What [Analytics (plugin)](https://docs.shadehq.dev/guide/plugins/analytics) in t
 - `e2e/site/analytics.spec.ts` (SHADE's built site with the plugin on): the head part sends the beacon, sets no
   cookies, and the page shows up in the report.
 
+## Behaviour in detail
+
+Facts the guide used to give, kept here for developers.
+
+- The other-sites script tag is `<script defer src="https://<shade-api>/api/v1/user/analytics/script.js"
+  data-site="site_…"></script>`. The site's head part (rendered for the plugins that are on,
+  `PublishedSiteData.plugins`; left out of previews) does nothing when `navigator.doNotTrack === '1'` or
+  `navigator.globalPrivacyControl` is set; otherwise it sends one `navigator.sendBeacon` to `<user
+  API>/api/v1/user/analytics/hit` with `{ path: location.pathname, referrer: document.referrer }` as plain text (so no
+  CORS preflight); the user API address comes from the `shade-user-api` meta tag.
+- A visitor's daily hash is HMAC-SHA256 (key derived from `APP_SECRET`, via the vault, `shade/kernel/vault.ts`) of
+  `analytics | day | IP | user agent`. Ignored hits still answer 204: no user agent, or a user agent matching `bot`,
+  `crawl`, `spider`, `slurp`, `preview`, `monitor`, `headless`, `lighthouse`, `curl`, `wget`, `python`, `httpclient`,
+  `facebookexternalhit`; paths not starting with `/`; paths not in `public_paths` (once publishing has filled it);
+  `path` over 500 or `referrer` over 2000 characters. The hit route is rate-limited at 120 a minute per IP, keyed by an
+  HMAC of the IP (429 over it); a period other than 7/30/90 is VALIDATION; while off the routes answer 404.
+  `analytics_seen` rows of earlier days are deleted on each new hit and by the hourly retention job (kind
+  `analytics.visitors`); counts use retention kind `analytics.counts`.
+
 ## Licence
 
 Apache-2.0, like SHADE: see `LICENSE` and `NOTICE`.
