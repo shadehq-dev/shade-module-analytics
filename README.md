@@ -55,6 +55,51 @@ The private key never goes in this repository. Raise `version` in `plugin.ts` an
 
 See *Writing a plugin* in the SHADE docs, and *Analytics* for what it does.
 
+## Code and tests
+
+Keep this section true in the same pull request as the code it describes.
+
+What [Analytics (plugin)](https://docs.shadehq.dev/guide/plugins/analytics) in the docs is made of in the code, and its tests.
+
+### Code
+
+- Paths are from this repository's root.
+  - `plugin.ts`: manifest (its four tables and migrations, routes, admin page and sidebar entry with `content.read`,
+    retention kinds `visitors` (fixed, one day) and `counts` (730 days, at least 90)). No settings, no permissions
+    of its own, no personal data: counts only.
+  - `shared/analytics.ts`: `AnalyticsHit` (`{ path, referrer?, site? }`), `AnalyticsQuery` (`days` 7/30/90,
+    default 30; `site`), `CreateAnalyticsSiteInput`, `AnalyticsReport`, `AnalyticsSite`.
+  - `server/analytics.ts`: `recordHit(ctx, hit, { ip, userAgent, origin? }, now?)` (public, no permission check,
+    needs `ctx.vault`), `getAnalytics(ctx, query, now?)`, `listAnalyticsSites`, `createAnalyticsSite`,
+    `deleteAnalyticsSite` (counts deleted too). Counting runs while the plugin is on: its routes and head part go
+    with its switch.
+  - `server/analytics.sql.ts`: tables `analytics_sites`, `analytics_daily` (key site + day + path; path `''` is the
+    whole site, site `''` SHADE's own), `analytics_seen` (key site + day + hash + path), `analytics_referrers` (key
+    site + day + host, index on day). Migration `migrations/0000_analytics.sql`, tracked in
+    `__drizzle_migrations_analytics`.
+  - `server/routes.ts`: `POST /hit` and `GET /script.js` (public, at `/api/v1/user/analytics/…`; the script with
+    `crossOrigin: true`), `GET /report`, `GET`/`POST /sites`, `DELETE /sites/:id` (session, at
+    `/api/plugins/analytics/…`). `server/script.ts`: the script other sites include.
+  - `site/Head.astro` and `site/index.ts`: the head part (`SiteHeadProps`), a beacon to the hit route, not in previews.
+  - `admin/AnalyticsPage.vue` and `admin/locales/{en,nl,errors.nl}.json`.
+- In SHADE: nothing of it. Core dropped the tables it had (and the old `service_settings` row) when analytics left; the plugin's own
+  migration creates them. `analytics` is among the plugin names
+  core never uses (`scripts/plugin-names.mjs`).
+
+### Tests
+
+- `server/analytics.test.ts` (Postgres, the plugin loaded with its migrations): views and daily visitors are counted,
+  query and fragment are stripped, a visitor is new again the next day, older hashes are deleted, no IP is stored,
+  links from the site itself are not referrers; bots, `/preview`, `/account` and non-paths are ignored; a 12-day
+  period is refused; only paths the site has are counted once it knows them; another site registered with a key
+  counts only from its origin, apart from the own site's counts, and is deleted with its counts.
+- `plugin.test.ts`: the manifest passes the loader's checks; its texts in English and Dutch.
+- `e2e/analytics.spec.ts` (SHADE's test instance with the plugin installed): a hit shown on the screen over 90 days
+  with its referrer; another site added, its script loadable cross-origin, a hit from its origin counted and one from
+  elsewhere not; its retention periods on the Settings screen; switched off, the hit route and the screen are gone.
+- `e2e/site/analytics.spec.ts` (SHADE's built site with the plugin on): the head part sends the beacon, sets no
+  cookies, and the page shows up in the report.
+
 ## Licence
 
 Apache-2.0, like SHADE: see `LICENSE` and `NOTICE`.
