@@ -88,12 +88,12 @@ What [Analytics (plugin)](https://docs.shadehq.dev/guide/plugins/analytics) in t
 
 ### Tests
 
-- `server/analytics.test.ts` (Postgres, the plugin loaded with its migrations): views and daily visitors are counted,
+- `test/server/analytics.test.ts` (Postgres, the plugin loaded with its migrations): views and daily visitors are counted,
   query and fragment are stripped, a visitor is new again the next day, older hashes are deleted, no IP is stored,
   links from the site itself are not referrers; bots, `/preview`, `/account` and non-paths are ignored; a 12-day
   period is refused; only paths the site has are counted once it knows them; another site registered with a key
   counts only from its origin, apart from the own site's counts, and is deleted with its counts.
-- `plugin.test.ts`: the manifest passes the loader's checks; its texts in English and Dutch.
+- `test/plugin.test.ts`: the manifest passes the loader's checks; its texts in English and Dutch.
 - `e2e/analytics.spec.ts` (SHADE's test instance with the plugin installed): a hit shown on the screen over 90 days
   with its referrer; another site added, its script loadable cross-origin, a hit from its origin counted and one from
   elsewhere not; its retention periods on the Settings screen; switched off, the hit route and the screen are gone.
