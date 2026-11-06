@@ -1,5 +1,9 @@
 {
   "analytics": {
+    "plugin": {
+      "title": "Statistieken",
+      "description": "Paginaweergaven zonder cookies: van de site en van andere sites met een scripttag."
+    },
     "sidebar": "Statistieken",
     "title": "Statistieken",
     "period": "Periode",

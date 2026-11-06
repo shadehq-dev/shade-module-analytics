@@ -1,5 +1,9 @@
 {
   "analytics": {
+    "plugin": {
+      "title": "Analytics",
+      "description": "Page views without cookies: of the site, and of other sites with a script tag."
+    },
     "sidebar": "Analytics",
     "title": "Analytics",
     "period": "Period",
