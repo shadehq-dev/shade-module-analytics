@@ -209,6 +209,7 @@ const periods = computed(() => [7, 30, 90].map(value => ({ label: t('analytics.d
                   size="sm"
                   icon="i-lucide-trash-2"
                   :aria-label="t('analytics.sites.remove', { name: item.name })"
+                  :title="t('analytics.sites.remove', { name: item.name })"
                   @click="removeSite(item)"
                 />
               </div>

@@ -75,7 +75,7 @@ test('lists its retention periods with SHADE’s, the visitors’ fixed at one d
 
 test('counts nothing while switched off, and its screen goes', async ({ page }) => {
   // Switching off keeps the counts, so the name is confirmed (as on the Plugins screen).
-  expect((await page.request.post('/api/plugins/catalog/analytics/turn-off', { data: { confirm: 'analytics' } })).ok()).toBe(true)
+  expect((await page.request.post('/api/plugins/catalog/analytics/turn-off')).ok()).toBe(true)
   await expect(async () => {
     const sent = await page.request.post('/api/v1/user/analytics/hit', { headers: { 'content-type': 'text/plain', 'user-agent': BROWSER }, data: JSON.stringify({ path: '/' }) })
     expect(sent.status()).toBe(404)
