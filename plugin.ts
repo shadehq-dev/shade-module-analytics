@@ -1,9 +1,9 @@
 import { lt } from 'drizzle-orm'
 import { definePlugin, localParts, readSiteSettings } from '@shadestack/plugin-sdk/server'
-import { analyticsDaily, analyticsReferrers, analyticsSeen, analyticsSites } from './server/analytics.sql'
-import { routes } from './server/routes'
+import { analyticsDaily, analyticsReferrers, analyticsSeen, analyticsSites } from './server/analytics.sql.ts'
+import { routes } from './server/routes.ts'
 
-export * from './shared/analytics'
+export * from './shared/analytics.ts'
 
 /**
  * Analytics: page views of the site, and of other sites the business registers, counted by SHADE itself without

@@ -1,9 +1,9 @@
 import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { tables, testInstance, TEST_DATABASE_URL, type TestInstance } from '@shadestack/plugin-sdk/testing'
-import analytics from '../../plugin'
-import { analyticsDaily, analyticsReferrers, analyticsSeen, analyticsSites } from '../../server/analytics.sql'
-import { createAnalyticsSite, deleteAnalyticsSite, getAnalytics, listAnalyticsSites, recordHit } from '../../server/analytics'
+import analytics from '../../plugin.ts'
+import { analyticsDaily, analyticsReferrers, analyticsSeen, analyticsSites } from '../../server/analytics.sql.ts'
+import { createAnalyticsSite, deleteAnalyticsSite, getAnalytics, listAnalyticsSites, recordHit } from '../../server/analytics.ts'
 
 const FIREFOX = 'Mozilla/5.0 (Windows NT 10.0; rv:131.0) Gecko/20100101 Firefox/131.0'
 const SAFARI = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile Safari/604.1'

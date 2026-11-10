@@ -1,7 +1,7 @@
 import { parseInput, type PluginRoute } from '@shadestack/plugin-sdk/server'
-import { AnalyticsHit, AnalyticsQuery, CreateAnalyticsSiteInput } from '../shared/analytics'
-import { createAnalyticsSite, deleteAnalyticsSite, getAnalytics, listAnalyticsSites, recordHit } from './analytics'
-import { SCRIPT } from './script'
+import { AnalyticsHit, AnalyticsQuery, CreateAnalyticsSiteInput } from '../shared/analytics.ts'
+import { createAnalyticsSite, deleteAnalyticsSite, getAnalytics, listAnalyticsSites, recordHit } from './analytics.ts'
+import { SCRIPT } from './script.ts'
 
 const noContent = () => new Response(null, { status: 204 })
 
