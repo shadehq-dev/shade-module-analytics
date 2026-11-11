@@ -49,6 +49,14 @@
       "visitorsHelp": "Bezoekers worden maar één dag herkend; de dag erna is er niets meer dat bezoeken aan hen koppelt.",
       "counts": "Statistieken: paginaweergaven en verwijzers per dag",
       "countsHelp": "Alleen tellingen, geen bezoekers. Gerekend vanaf de dag zelf."
+    },
+    "widgets": {
+      "visits": "Bezoeken",
+      "visitsDescription": "Paginaweergaven en bezoekers van de site in de afgelopen 7, 30 of 90 dagen.",
+      "visitsOpen": "Open de statistieken",
+      "days7": "Laatste 7 dagen",
+      "days30": "Laatste 30 dagen",
+      "days90": "Laatste 90 dagen"
     }
   }
 }

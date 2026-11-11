@@ -16,7 +16,7 @@ export default definePlugin({
   shade: '^0.1.0',
   description: 'Page views without cookies: of the site, and of other sites with a script tag.',
   // What it may do (SHADE decision 0008): its public routes (the counter and its script) and the admin's.
-  capabilities: { http: {} },
+  capabilities: { http: {}, adminPlaces: {} },
 
   db: {
     tables: { analyticsSites, analyticsDaily, analyticsSeen, analyticsReferrers },
@@ -32,6 +32,30 @@ export default definePlugin({
     ],
     sidebar: [
       { label: 'analytics.sidebar', icon: 'i-lucide-chart-column', to: '/plugins/analytics/analytics', requires: 'content.read' }
+    ],
+    widgets: [
+      {
+        id: 'visits',
+        label: 'analytics.widgets.visits',
+        description: 'analytics.widgets.visitsDescription',
+        file: 'admin/VisitsWidget.vue',
+        requires: 'content.read',
+        size: 'medium',
+        sizes: ['small', 'medium', 'wide'],
+        settings: [
+          {
+            kind: 'select',
+            name: 'days',
+            label: 'analytics.period',
+            options: [
+              { label: 'analytics.widgets.days7', value: '7' },
+              { label: 'analytics.widgets.days30', value: '30' },
+              { label: 'analytics.widgets.days90', value: '90' }
+            ],
+            defaultValue: '30'
+          }
+        ]
+      }
     ]
   },
 

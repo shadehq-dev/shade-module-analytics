@@ -49,6 +49,14 @@
       "visitorsHelp": "Visitors are recognised for one day only; the next day nothing is left that links visits to them.",
       "counts": "Analytics: page views and referrers per day",
       "countsHelp": "Counts only, no visitors. Counted from the day itself."
+    },
+    "widgets": {
+      "visits": "Visits",
+      "visitsDescription": "Page views and visitors of the site over the last 7, 30 or 90 days.",
+      "visitsOpen": "Open the analytics",
+      "days7": "Last 7 days",
+      "days30": "Last 30 days",
+      "days90": "Last 90 days"
     }
   }
 }
