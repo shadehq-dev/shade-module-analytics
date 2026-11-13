@@ -28,6 +28,13 @@ test('counts a page view and shows it', async ({ page }) => {
   await page.getByRole('option', { name: 'Last 90 days' }).click()
   await expect(page.getByTestId('analytics-pages')).toContainText(path)
   await expect(page.getByText('example.org')).toBeVisible()
+
+  // The figures per day are a table too, for a keyboard and a screen reader: today's row holds the view just counted.
+  await page.getByText('Show as a table').click()
+  const perDay = page.getByRole('table', { name: 'Page views and visitors per day' })
+  await expect(perDay.getByRole('columnheader', { name: 'Day' })).toBeVisible()
+  await expect(perDay.getByRole('row')).toHaveCount(91)
+  await expect(perDay.getByRole('row').last().getByRole('cell').first()).not.toHaveText('0')
 })
 
 /*

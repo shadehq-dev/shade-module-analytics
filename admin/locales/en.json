@@ -16,6 +16,11 @@
     "visitorsShort": "visitors",
     "perDay": "Per day",
     "chart": "Page views per day over the last {days} days",
+    "dailyTable": {
+      "show": "Show as a table",
+      "caption": "Page views and visitors per day",
+      "day": "Day"
+    },
     "pages": "Most visited pages",
     "page": "Page",
     "empty": "No page views counted in this period.",

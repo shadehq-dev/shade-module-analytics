@@ -16,6 +16,11 @@
     "visitorsShort": "bezoekers",
     "perDay": "Per dag",
     "chart": "Paginaweergaven per dag over de laatste {days} dagen",
+    "dailyTable": {
+      "show": "Als tabel tonen",
+      "caption": "Paginaweergaven en bezoekers per dag",
+      "day": "Dag"
+    },
     "pages": "Meest bezochte pagina's",
     "page": "Pagina",
     "empty": "Geen paginaweergaven geteld in deze periode.",

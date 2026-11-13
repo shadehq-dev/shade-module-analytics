@@ -132,6 +132,45 @@ const periods = computed(() => [7, 30, 90].map(value => ({ label: t('analytics.d
             <span>{{ dayLabel(report.daily[0]!.day) }}</span>
             <span>{{ dayLabel(report.daily[report.daily.length - 1]!.day) }}</span>
           </div>
+          <!-- The bars' figures as a table: the chart alone keeps them from a keyboard and a screen reader. -->
+          <details v-if="report.daily.length" class="text-sm">
+            <summary class="cursor-pointer text-muted">
+              {{ t('analytics.dailyTable.show') }}
+            </summary>
+            <div class="mt-2 max-h-80 overflow-y-auto">
+              <table class="w-full text-sm" data-testid="analytics-daily">
+                <caption class="sr-only">
+                  {{ t('analytics.dailyTable.caption') }}
+                </caption>
+                <thead class="text-left text-muted">
+                  <tr>
+                    <th scope="col" class="py-1 font-normal">
+                      {{ t('analytics.dailyTable.day') }}
+                    </th>
+                    <th scope="col" class="w-20 py-1 text-right font-normal">
+                      {{ t('analytics.viewsShort') }}
+                    </th>
+                    <th scope="col" class="w-20 py-1 text-right font-normal">
+                      {{ t('analytics.visitorsShort') }}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="row in report.daily" :key="row.day" class="border-t border-default">
+                    <th scope="row" class="py-1 text-left font-normal">
+                      {{ dayLabel(row.day) }}
+                    </th>
+                    <td class="py-1 text-right">
+                      {{ number(row.views) }}
+                    </td>
+                    <td class="py-1 text-right">
+                      {{ number(row.visitors) }}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </details>
         </section>
 
         <div class="grid gap-6 lg:grid-cols-2">
