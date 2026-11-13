@@ -91,7 +91,7 @@ What [Analytics (plugin)](https://docs.shadehq.dev/guide/plugins/analytics) in t
 ### Tests
 
 - `test/server/analytics.test.ts` (Postgres, the plugin loaded with its migrations): views and daily visitors are counted,
-  query and fragment are stripped, a visitor is new again the next day, older hashes are deleted, no IP is stored,
+  query and fragment are stripped, a visitor is new again the next day, older hashes stay until the purge deletes them, no IP is stored,
   links from the site itself are not referrers; bots, `/preview`, `/account` and non-paths are ignored; a 12-day
   period is refused; only paths the site has are counted once it knows them; another site registered with a key
   counts only from its origin, apart from the own site's counts, and is deleted with its counts (a site id that is no
@@ -101,7 +101,8 @@ What [Analytics (plugin)](https://docs.shadehq.dev/guide/plugins/analytics) in t
 - `test/plugin.test.ts`: the manifest passes the loader's checks; its texts in English and Dutch.
 - `e2e/analytics.spec.ts` (SHADE's test instance with the plugin installed): a hit shown on the screen over 90 days
   with its referrer; another site added, its script loadable cross-origin, a hit from its origin counted and one from
-  elsewhere not; its retention periods on the Settings screen; switched off, the hit route and the screen are gone.
+  elsewhere not; its retention periods on the Settings screen; switched off, the hit route and the screen are gone;
+  other sites that fail to load show an error with a retry (not an empty list), and a refused copy says so.
 - `e2e/site/analytics.spec.ts` (SHADE's built site with the plugin on): the head part sends the beacon, sets no
   cookies, and the page shows up in the report.
 
@@ -121,8 +122,9 @@ Facts the guide used to give, kept here for developers.
   `facebookexternalhit`; paths not starting with `/`; own-site hits whose `Origin` is not `siteUrl`'s; paths not in `public_paths` (once publishing has filled it);
   `path` over 500 or `referrer` over 2000 characters. The hit route is rate-limited at 120 a minute per IP, keyed by an
   HMAC of the IP (429 over it); a period other than 7/30/90 is VALIDATION; while off the routes answer 404.
-  `analytics_seen` rows of earlier days are deleted on each new hit and by the hourly retention job (kind
-  `analytics.visitors`); counts use retention kind `analytics.counts`.
+  `analytics_seen` rows of earlier days are deleted by the hourly retention job (kind `analytics.visitors`), not by a
+  hit; counts use retention kind `analytics.counts`. Only own-site hits ask SHADE whether the path is the site's
+  (`isSitePath`, two EXISTS queries).
 
 ## Licence
 

@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { and, asc, count, desc, eq, gte, lt, ne, sql } from 'drizzle-orm'
+import { and, asc, count, desc, eq, gte, ne, sql } from 'drizzle-orm'
 import * as z from 'zod'
 import { addDays, assertCan, conflict, localParts, notFound, parseInput, isSitePath, readSiteSettings, recordAudit, type ServiceContext, teamMemberIdOf } from '@shadestack/plugin-sdk/server'
 import { AnalyticsHit, AnalyticsQuery, CreateAnalyticsSiteInput, type AnalyticsReport, type AnalyticsSite } from '../shared/analytics.ts'
@@ -12,7 +12,7 @@ import { analyticsDaily, analyticsReferrers, analyticsSeen, analyticsSites } fro
  * - no cookies; no IP address or browser string is stored;
  * - a visitor is recognised for one day by a keyed hash of IP, browser, site and the date, so not across days. The
  *   hash is pseudonymous (the instance holds the key, so it could re-derive it for a known IP and browser): it is
- *   kept at most one day, never linked to an account, and deleted the next day;
+ *   kept at most one day, never linked to an account, and deleted the next day (the hourly 'visitors' purge);
  * - bots are not counted; browsers that ask not to be tracked are not counted (the script checks).
  * Days are days in the site's time zone (site setting `timeZone`, Europe/Amsterdam by default).
  */
@@ -94,8 +94,8 @@ export async function recordHit(ctx: ServiceContext, input: z.input<typeof Analy
         .onConflictDoUpdate({ target: [analyticsReferrers.site, analyticsReferrers.day, analyticsReferrers.host], set: { views: sql`${analyticsReferrers.views} + 1` } })
     }
     if (site) await tx.update(analyticsSites).set({ lastHitAt: now }).where(eq(analyticsSites.id, site))
-    // Yesterday's hashes are no longer needed: a visitor is only recognised within one day.
-    await tx.delete(analyticsSeen).where(lt(analyticsSeen.day, day))
+    // Yesterday's hashes are deleted by the hourly 'visitors' purge (plugin.ts), not here: a delete across every site on
+    // each hit made the first hits after midnight wait on each other.
   })
 }
 

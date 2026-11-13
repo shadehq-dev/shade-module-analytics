@@ -16,7 +16,7 @@ const days = ref<7 | 30 | 90>(30)
 /** `own` for SHADE's own site, else a registered site's id. */
 const site = ref('own')
 const { data: report, error, status, refresh } = await useFetch<AnalyticsReport>('/api/plugins/analytics/report', { query: computed(() => ({ days: days.value, ...(site.value === 'own' ? {} : { site: site.value }) })) })
-const { data: sites, refresh: refreshSites } = await useFetch<AnalyticsSite[]>('/api/plugins/analytics/sites', { default: () => [] })
+const { data: sites, error: sitesError, refresh: refreshSites } = await useFetch<AnalyticsSite[]>('/api/plugins/analytics/sites', { default: () => [] })
 const siteItems = computed(() => [{ label: t('analytics.sites.own'), value: 'own' }, ...sites.value.map(item => ({ label: item.name, value: item.id }))])
 
 const adding = ref(false)
@@ -46,7 +46,13 @@ async function removeSite(item: AnalyticsSite) {
   }
 }
 async function copy(text: string) {
-  await navigator.clipboard.writeText(text)
+  try {
+    await navigator.clipboard.writeText(text)
+  } catch {
+    // Refused: no permission, or an http address.
+    toast.add({ title: t('analytics.sites.copyFailed'), color: 'error' })
+    return
+  }
   toast.add({ title: t('analytics.sites.copied'), color: 'success' })
 }
 
@@ -235,7 +241,9 @@ const periods = computed(() => [7, 30, 90].map(value => ({ label: t('analytics.d
           variant="subtle"
           data-testid="analytics-sites"
         >
-          <ul v-if="sites.length" class="flex flex-col gap-3">
+          <!-- A failed load is not "no other sites": the list is unknown, so nothing to add to either. -->
+          <ListError v-if="sitesError" :error="sitesError" @retry="refreshSites()" />
+          <ul v-else-if="sites.length" class="flex flex-col gap-3">
             <li v-for="item in sites" :key="item.id" class="flex flex-col gap-1 border-t border-default pt-3 first:border-0 first:pt-0">
               <div class="flex items-center gap-2">
                 <span class="font-medium text-highlighted">{{ item.name }}</span>
@@ -268,7 +276,7 @@ const periods = computed(() => [7, 30, 90].map(value => ({ label: t('analytics.d
               </p>
             </li>
           </ul>
-          <form v-if="adding" class="flex flex-col gap-3 sm:flex-row sm:items-end" @submit.prevent="addSite">
+          <form v-if="adding && !sitesError" class="flex flex-col gap-3 sm:flex-row sm:items-end" @submit.prevent="addSite">
             <UFormField :label="t('analytics.sites.name')" name="name" class="flex-1">
               <UInput v-model="newSite.name" class="w-full" />
             </UFormField>
@@ -281,7 +289,7 @@ const periods = computed(() => [7, 30, 90].map(value => ({ label: t('analytics.d
             </div>
           </form>
           <UButton
-            v-else-if="can('settings.update')"
+            v-else-if="can('settings.update') && !sitesError"
             class="self-start"
             color="neutral"
             variant="outline"

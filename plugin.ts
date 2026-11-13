@@ -63,8 +63,8 @@ export default definePlugin({
   // an account (decision 0018). So there is no `personalData` part: nothing here can be looked up or exported per person.
   retention: [
     {
-      // A visitor is recognised for one day only (decision 0018). Earlier days' hashes go also on days without hits;
-      // a hit only cleans up when it comes in.
+      // A visitor is recognised for one day only (decision 0018). Earlier days' hashes go here, within the hour after
+      // midnight (a hit deletes none of them).
       key: 'visitors',
       label: 'analytics.retention.visitors',
       help: 'analytics.retention.visitorsHelp',

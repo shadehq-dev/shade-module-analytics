@@ -39,7 +39,7 @@ describe.skipIf(!TEST_DATABASE_URL)('analytics', () => {
     await hit('/over-ons?utm=x#team', '203.0.113.1', FIREFOX, day1)
     await hit('/', '203.0.113.1', FIREFOX, day1)
     await hit('/', '198.51.100.7', SAFARI, day1, 'https://example.org/over-ons')
-    // The next day the same person is a new visitor (not recognised across days), and yesterday's hashes are gone.
+    // The next day the same person is a new visitor (not recognised across days).
     await hit('/', '203.0.113.1', FIREFOX, day2)
 
     const report = await getAnalytics(ctx('editor'), { days: 7 }, day2)
@@ -50,6 +50,9 @@ describe.skipIf(!TEST_DATABASE_URL)('analytics', () => {
     // Links from the site itself are not referrers.
     expect(report.referrers).toEqual([{ host: 'google.com', views: 1 }])
 
+    // A hit deletes nothing of yesterday's (no delete across every site on each hit): the hourly purge does.
+    expect(new Set((await test.db.select().from(analyticsSeen)).map(row => row.day))).toEqual(new Set(['2026-10-12', '2026-10-13']))
+    expect(await analytics.retention!.find(rule => rule.key === 'visitors')!.purge!(test.db, day2, day2)).toBeGreaterThan(0)
     const seen = await test.db.select().from(analyticsSeen)
     expect(seen.every(row => row.day === '2026-10-13')).toBe(true)
     expect(JSON.stringify(seen)).not.toContain('203.0.113.1')

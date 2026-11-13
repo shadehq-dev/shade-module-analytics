@@ -91,3 +91,30 @@ test('counts nothing while switched off, and its screen goes', async ({ page }) 
   await page.goto('/')
   await expect(page.getByRole('navigation').first().getByRole('link', { name: 'Analytics', exact: true })).toHaveCount(0)
 })
+
+test('says so when the other sites cannot be loaded, with a retry', async ({ page }) => {
+  let failing = true
+  await page.route('**/api/plugins/analytics/sites', route => (failing && route.request().method() === 'GET' ? route.fulfill({ status: 500, json: { error: { code: 'INTERNAL', message: 'Something went wrong' } } }) : route.fallback()))
+  await page.goto('/plugins/analytics/analytics')
+  const card = page.getByTestId('analytics-sites')
+  await expect(card.getByRole('alert')).toContainText('This could not be loaded.')
+  // No "add a site" while the list is unknown.
+  await expect(card.getByRole('button', { name: 'Add a site' })).toHaveCount(0)
+  failing = false
+  await card.getByRole('button', { name: 'Try again' }).click()
+  await expect(card.getByRole('alert')).toHaveCount(0)
+  await expect(card.getByRole('button', { name: 'Add a site' })).toBeVisible()
+})
+
+test('says so when the browser refuses to copy a script tag', async ({ page }) => {
+  const stamp = Date.now()
+  expect((await page.request.post('/api/plugins/analytics/sites', { data: { name: `Refused ${stamp}`, address: `https://refused-${stamp}.example.test/` } })).ok()).toBe(true)
+  // A browser without the clipboard permission (or on an http address) refuses.
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new DOMException('Write permission denied.', 'NotAllowedError')) } })
+  })
+  await page.goto('/plugins/analytics/analytics')
+  const card = page.getByTestId('analytics-sites')
+  await card.locator('li', { hasText: `Refused ${stamp}` }).getByRole('button', { name: 'Copy' }).click()
+  await expect(page.getByText('Could not copy: select the script tag and copy it yourself.').first()).toBeVisible()
+})

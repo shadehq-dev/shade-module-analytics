@@ -39,6 +39,7 @@
       "addFailed": "Kon de site niet toevoegen",
       "copy": "Kopiëren",
       "copied": "Gekopieerd",
+      "copyFailed": "Kopiëren lukte niet: selecteer de scripttag en kopieer hem zelf.",
       "remove": "Stoppen met tellen van {name}",
       "removeTitle": "Stoppen met tellen van {name}?",
       "removeDescription": "De tellingen worden verwijderd. De scripttag op die site doet daarna niets meer.",

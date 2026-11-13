@@ -39,6 +39,7 @@
       "addFailed": "Could not add the site",
       "copy": "Copy",
       "copied": "Copied",
+      "copyFailed": "Could not copy: select the script tag and copy it yourself.",
       "remove": "Stop counting {name}",
       "removeTitle": "Stop counting {name}?",
       "removeDescription": "Its counts are deleted. The script tag on that site then does nothing.",
