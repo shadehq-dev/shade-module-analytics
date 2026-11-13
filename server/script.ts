@@ -6,6 +6,8 @@ export const SCRIPT = `(() => {
   const script = document.currentScript
   if (!script || navigator.doNotTrack === '1' || navigator.globalPrivacyControl) return
   const site = script.dataset.site
+  // Without its key (missing or empty) a view would land on SHADE's own site: this script is for other sites only.
+  if (!site) return
   const api = new URL(script.src).origin
   const send = () => {
     const body = JSON.stringify({ path: location.pathname, referrer: document.referrer || undefined, site })

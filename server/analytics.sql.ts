@@ -2,8 +2,9 @@ import { createdAt, id, teamMemberReference } from '@shadestack/plugin-sdk/serve
 import { date, index, integer, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 
 /*
- * Site analytics (decision 0018): counts, not people. No cookies and no IP addresses are stored; a visitor is
- * recognised within one day only, by a keyed hash that changes every day and is deleted the day after.
+ * Site analytics (decision 0018): counts, and a daily hash. No cookies and no IP addresses are stored; a visitor is
+ * recognised within one day only, by a keyed hash of IP and browser that is pseudonymous, changes every day and is
+ * deleted the day after.
  */
 
 /**

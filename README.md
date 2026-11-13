@@ -4,7 +4,7 @@
 
 A SHADE plugin (`analytics`): page views of the website, and of other sites the business registers, counted by SHADE
 itself. No cookies, no IP addresses stored, nothing shared with another company, so no cookie banner is needed for
-it; a visitor is recognised within one day only, and browsers that ask not to be tracked are not counted (decision
+it; a visitor is recognised within one day only (by a daily hash of IP address and browser: pseudonymous, kept at most one day, not linked to an account), and browsers that ask not to be tracked are not counted (decision
 0018). It uses SHADE only through `@shadestack/plugin-sdk`, and works with SHADE `^0.1.0`.
 
 Until October 2026 it was part of SHADE's core (`shade/features/analytics`); decision 0018 made it a plugin. This
@@ -12,7 +12,9 @@ repository keeps that folder's history; earlier history is in SHADE's repository
 
 ## What it does
 - **Counting**: while the plugin is on, its site part's head (`site/Head.astro`) sends each page view of the site as
-  a beacon to `POST /api/v1/user/analytics/hit` (rate-limited per IP). Only addresses the site has count.
+  a beacon to `POST /api/v1/user/analytics/hit` (rate-limited per IP). Only addresses the site has count, and when the
+  request names an origin it must be the site's (`siteUrl`). Per site and day at most 2,000 distinct paths and 500
+  referrer hosts are stored; the rest is added to one `(other)` row, so totals still add up.
 - **Other sites**: registered on the Analytics screen with their address, they get a script tag
   (`GET /api/v1/user/analytics/script.js`, loadable from other origins); only views sent from that address count.
 - **The screen**: *Analytics* in the admin (`/plugins/analytics/analytics`): views, visitors per day, the most
@@ -66,7 +68,7 @@ What [Analytics (plugin)](https://docs.shadehq.dev/guide/plugins/analytics) in t
 - Paths are from this repository's root.
   - `plugin.ts`: manifest (its four tables and migrations, routes, admin page and sidebar entry with `content.read`,
     retention kinds `visitors` (fixed, one day) and `counts` (730 days, at least 90)). No settings, no permissions
-    of its own, no personal data: counts only.
+    of its own, no `personalData` part: counts, plus the daily hash (pseudonymous, kept for one day at most, not linked to an account).
   - `shared/analytics.ts`: `AnalyticsHit` (`{ path, referrer?, site? }`), `AnalyticsQuery` (`days` 7/30/90,
     default 30; `site`), `CreateAnalyticsSiteInput`, `AnalyticsReport`, `AnalyticsSite`.
   - `server/analytics.ts`: `recordHit(ctx, hit, { ip, userAgent, origin? }, now?)` (public, no permission check,
@@ -92,7 +94,10 @@ What [Analytics (plugin)](https://docs.shadehq.dev/guide/plugins/analytics) in t
   query and fragment are stripped, a visitor is new again the next day, older hashes are deleted, no IP is stored,
   links from the site itself are not referrers; bots, `/preview`, `/account` and non-paths are ignored; a 12-day
   period is refused; only paths the site has are counted once it knows them; another site registered with a key
-  counts only from its origin, apart from the own site's counts, and is deleted with its counts.
+  counts only from its origin, apart from the own site's counts, and is deleted with its counts (a site id that is no
+  UUID is NOT_FOUND); the own site's hits count only from its origin; a full day folds new paths and referrer hosts into
+  `(other)`; the hit route answers 204 and stores nothing for a malformed or oversized body or no user agent; both
+  retention purges, in the site's time zone. The script tag without `data-site` sends nothing.
 - `test/plugin.test.ts`: the manifest passes the loader's checks; its texts in English and Dutch.
 - `e2e/analytics.spec.ts` (SHADE's test instance with the plugin installed): a hit shown on the screen over 90 days
   with its referrer; another site added, its script loadable cross-origin, a hit from its origin counted and one from
@@ -111,9 +116,9 @@ Facts the guide used to give, kept here for developers.
   API>/api/v1/user/analytics/hit` with `{ path: location.pathname, referrer: document.referrer }` as plain text (so no
   CORS preflight); the user API address comes from the `shade-user-api` meta tag.
 - A visitor's daily hash is HMAC-SHA256 (key derived from `APP_SECRET`, via the vault, `shade/kernel/vault.ts`) of
-  `analytics | day | IP | user agent`. Ignored hits still answer 204: no user agent, or a user agent matching `bot`,
+  `analytics | site | day | IP | user agent`. Ignored hits still answer 204: no user agent, or a user agent matching `bot`,
   `crawl`, `spider`, `slurp`, `preview`, `monitor`, `headless`, `lighthouse`, `curl`, `wget`, `python`, `httpclient`,
-  `facebookexternalhit`; paths not starting with `/`; paths not in `public_paths` (once publishing has filled it);
+  `facebookexternalhit`; paths not starting with `/`; own-site hits whose `Origin` is not `siteUrl`'s; paths not in `public_paths` (once publishing has filled it);
   `path` over 500 or `referrer` over 2000 characters. The hit route is rate-limited at 120 a minute per IP, keyed by an
   HMAC of the IP (429 over it); a period other than 7/30/90 is VALIDATION; while off the routes answer 404.
   `analytics_seen` rows of earlier days are deleted on each new hit and by the hourly retention job (kind

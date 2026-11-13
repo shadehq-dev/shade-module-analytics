@@ -59,7 +59,8 @@ export default definePlugin({
     ]
   },
 
-  // Counts, not people (decision 0020): nothing here is personal data, so there is no `personalData` part.
+  // Counts, and one pseudonymous thing: the daily hash of IP and browser per site, kept at most one day and not linked to
+  // an account (decision 0018). So there is no `personalData` part: nothing here can be looked up or exported per person.
   retention: [
     {
       // A visitor is recognised for one day only (decision 0018). Earlier days' hashes go also on days without hits;

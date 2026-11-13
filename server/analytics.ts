@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { and, asc, count, desc, eq, gte, lt, ne, sql } from 'drizzle-orm'
-import type * as z from 'zod'
+import * as z from 'zod'
 import { addDays, assertCan, conflict, localParts, notFound, parseInput, isSitePath, readSiteSettings, recordAudit, type ServiceContext, teamMemberIdOf } from '@shadestack/plugin-sdk/server'
 import { AnalyticsHit, AnalyticsQuery, CreateAnalyticsSiteInput, type AnalyticsReport, type AnalyticsSite } from '../shared/analytics.ts'
 import { analyticsDaily, analyticsReferrers, analyticsSeen, analyticsSites } from './analytics.sql.ts'
@@ -10,18 +10,26 @@ import { analyticsDaily, analyticsReferrers, analyticsSeen, analyticsSites } fro
  * totals (`getAnalytics`). Counting happens while the plugin is on: its routes and head part go with its switch
  * (decision 0018). Privacy by construction:
  * - no cookies; no IP address or browser string is stored;
- * - a visitor is recognised for one day by a keyed hash of IP, browser and the date, so not across days; those
- *   hashes are deleted the next day;
+ * - a visitor is recognised for one day by a keyed hash of IP, browser, site and the date, so not across days. The
+ *   hash is pseudonymous (the instance holds the key, so it could re-derive it for a known IP and browser): it is
+ *   kept at most one day, never linked to an account, and deleted the next day;
  * - bots are not counted; browsers that ask not to be tracked are not counted (the script checks).
  * Days are days in the site's time zone (site setting `timeZone`, Europe/Amsterdam by default).
  */
+
+/** What one site stores per day: the distinct paths and the distinct referrer hosts. The rest is folded into `(other)`. */
+export const MAX_PATHS_PER_DAY = 2000
+export const MAX_REFERRERS_PER_DAY = 500
+/** The row that holds what did not fit under the caps (not a path, not a host name). */
+export const OTHER = '(other)'
 
 const BOTS = /bot|crawl|spider|slurp|preview|monitor|headless|lighthouse|curl|wget|python|httpclient|facebookexternalhit/i
 
 /**
  * Counts one page view. **Public**: no permission check. Ignored (without error) for bots and without a way to hash
  * (no vault), and:
- * - SHADE's own site (no `site`): for paths that are not the site's pages;
+ * - SHADE's own site (no `site`): for paths that are not the site's pages, and when the request names an origin that is
+ *   not the site's;
  * - another site (`site`, its key; decision 0018): unless the key is registered and the request comes from that
  *   site's origin (`client.origin`, the browser's `Origin` header).
  */
@@ -44,7 +52,10 @@ export async function recordHit(ctx: ServiceContext, input: z.input<typeof Analy
     // Only addresses the site has (its published pages and item pages, `public_paths`): scripted hits cannot add
     // made-up paths. Until the first publish fills that list, every path counts.
     if (!(await isSitePath(ctx.db, path))) return
-    ownHost = new URL(settings.siteUrl).hostname.toLowerCase()
+    // Beacons from the site carry its origin; a request without an Origin header is not refused (not a browser).
+    const siteUrl = new URL(settings.siteUrl)
+    if (client.origin && client.origin !== siteUrl.origin) return
+    ownHost = siteUrl.hostname.toLowerCase()
   }
 
   const day = localParts(now, settings.timeZone).date
@@ -58,8 +69,14 @@ export async function recordHit(ctx: ServiceContext, input: z.input<typeof Analy
   }
 
   await ctx.db.transaction(async (tx) => {
+    // A new value over the day's cap is folded into `(other)`, so forged hits cannot grow the tables without limit.
+    const [{ paths, known }] = await tx.select({
+      paths: sql<number>`count(*)::int`,
+      known: sql<number>`(count(*) filter (where ${analyticsDaily.path} = ${path}))::int`
+    }).from(analyticsDaily).where(and(eq(analyticsDaily.site, site), eq(analyticsDaily.day, day), ne(analyticsDaily.path, ''), ne(analyticsDaily.path, OTHER))) as [{ paths: number, known: number }]
+    const counted = known || paths < MAX_PATHS_PER_DAY ? path : OTHER
     const seen = async (scope: string) => (await tx.insert(analyticsSeen).values({ site, day, hash, path: scope }).onConflictDoNothing().returning()).length > 0
-    for (const scope of ['', path]) {
+    for (const scope of ['', counted]) {
       const isNew = await seen(scope)
       await tx.insert(analyticsDaily).values({ site, day, path: scope, views: 1, visitors: isNew ? 1 : 0 })
         .onConflictDoUpdate({
@@ -68,7 +85,12 @@ export async function recordHit(ctx: ServiceContext, input: z.input<typeof Analy
         })
     }
     if (referrer) {
-      await tx.insert(analyticsReferrers).values({ site, day, host: referrer, views: 1 })
+      const [{ hosts, same }] = await tx.select({
+        hosts: sql<number>`count(*)::int`,
+        same: sql<number>`(count(*) filter (where ${analyticsReferrers.host} = ${referrer}))::int`
+      }).from(analyticsReferrers).where(and(eq(analyticsReferrers.site, site), eq(analyticsReferrers.day, day), ne(analyticsReferrers.host, OTHER))) as [{ hosts: number, same: number }]
+      const host = same || hosts < MAX_REFERRERS_PER_DAY ? referrer : OTHER
+      await tx.insert(analyticsReferrers).values({ site, day, host, views: 1 })
         .onConflictDoUpdate({ target: [analyticsReferrers.site, analyticsReferrers.day, analyticsReferrers.host], set: { views: sql`${analyticsReferrers.views} + 1` } })
     }
     if (site) await tx.update(analyticsSites).set({ lastHitAt: now }).where(eq(analyticsSites.id, site))
@@ -167,6 +189,7 @@ export async function createAnalyticsSite(ctx: ServiceContext, input: z.input<ty
 /** Stops counting a site and deletes its counts. Permission `settings.update`. NOT_FOUND. Audit `settings.update`. */
 export async function deleteAnalyticsSite(ctx: ServiceContext, id: string): Promise<void> {
   assertCan(ctx.actor, 'settings.update')
+  if (!z.uuid().safeParse(id).success) throw notFound('Site not found')
   await ctx.db.transaction(async (tx) => {
     const [deleted] = await tx.delete(analyticsSites).where(eq(analyticsSites.id, id)).returning()
     if (!deleted) throw notFound('Site not found')

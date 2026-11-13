@@ -1,9 +1,12 @@
 import { fileURLToPath } from 'node:url'
+import { and, eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { tables, testInstance, TEST_DATABASE_URL, type TestInstance } from '@shadestack/plugin-sdk/testing'
 import analytics from '../../plugin.ts'
 import { analyticsDaily, analyticsReferrers, analyticsSeen, analyticsSites } from '../../server/analytics.sql.ts'
-import { createAnalyticsSite, deleteAnalyticsSite, getAnalytics, listAnalyticsSites, recordHit } from '../../server/analytics.ts'
+import { createAnalyticsSite, deleteAnalyticsSite, getAnalytics, listAnalyticsSites, MAX_PATHS_PER_DAY, MAX_REFERRERS_PER_DAY, OTHER, recordHit } from '../../server/analytics.ts'
+import { routes } from '../../server/routes.ts'
+import { SCRIPT } from '../../server/script.ts'
 
 const FIREFOX = 'Mozilla/5.0 (Windows NT 10.0; rv:131.0) Gecko/20100101 Firefox/131.0'
 const SAFARI = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile Safari/604.1'
@@ -97,5 +100,89 @@ describe.skipIf(!TEST_DATABASE_URL)('analytics', () => {
     await deleteAnalyticsSite(ctx(), shop.id)
     await expect(getAnalytics(ctx(), { days: 7, site: shop.id }, day1)).rejects.toMatchObject({ code: 'NOT_FOUND' })
     expect(await test.db.select().from(analyticsDaily)).toEqual([])
+  })
+
+  it('keeps the distinct paths and referrers of a day bounded, folding the rest into one row', async () => {
+    const shop = await createAnalyticsSite(ctx(), { name: 'Shop', address: 'https://shop.example.org' })
+    // The day is full already: a new path and a new referrer host go to `(other)`, known ones still count as themselves.
+    await test.db.insert(analyticsDaily).values(Array.from({ length: MAX_PATHS_PER_DAY }, (_, index) => ({ site: shop.id, day: '2026-10-12', path: `/p${index}`, views: 1, visitors: 1 })))
+    await test.db.insert(analyticsReferrers).values(Array.from({ length: MAX_REFERRERS_PER_DAY }, (_, index) => ({ site: shop.id, day: '2026-10-12', host: `h${index}.example`, views: 1 })))
+    const send = (path: string, referrer: string, when = day1) =>
+      recordHit(ctx(null), { path, site: shop.key, referrer }, { ip: '203.0.113.1', userAgent: FIREFOX, origin: 'https://shop.example.org' }, when)
+    await send('/forged-1', 'https://spam-1.example/')
+    await send('/forged-2', 'https://spam-2.example/')
+    await send('/p0', 'https://h0.example/')
+
+    const paths = await test.db.select().from(analyticsDaily).where(eq(analyticsDaily.site, shop.id))
+    expect(paths).toHaveLength(MAX_PATHS_PER_DAY + 2) // the cap, the totals row and the (other) row
+    expect(paths.find(row => row.path === OTHER)).toMatchObject({ views: 2, visitors: 1 })
+    expect(paths.find(row => row.path === '/p0')).toMatchObject({ views: 2 })
+    expect(paths.find(row => row.path === '/forged-1')).toBeUndefined()
+    const referrers = await test.db.select().from(analyticsReferrers).where(eq(analyticsReferrers.site, shop.id))
+    expect(referrers).toHaveLength(MAX_REFERRERS_PER_DAY + 1)
+    expect(referrers.find(row => row.host === OTHER)).toMatchObject({ views: 2 })
+    // Totals still add up: the whole site's row counts every hit.
+    expect(paths.find(row => row.path === '')).toMatchObject({ views: 3, visitors: 1 })
+    // Another day starts empty.
+    await send('/forged-3', 'https://spam-3.example/', day2)
+    const next = await test.db.select().from(analyticsDaily).where(and(eq(analyticsDaily.site, shop.id), eq(analyticsDaily.day, '2026-10-13')))
+    expect(next.map(row => row.path).sort()).toEqual(['', '/forged-3'])
+  })
+
+  it('counts SHADE’s own site only from the site’s origin, when the request says where it comes from', async () => {
+    const send = (origin: string | null) => recordHit(ctx(null), { path: '/' }, { ip: '203.0.113.1', userAgent: FIREFOX, origin }, day1)
+    await send('https://evil.example')
+    expect((await getAnalytics(ctx(), { days: 7 }, day1)).totals.views).toBe(0)
+    await send('https://example.org')
+    await send(null)
+    expect((await getAnalytics(ctx(), { days: 7 }, day1)).totals.views).toBe(2)
+  })
+
+  it('answers NOT_FOUND when a site id is not a UUID', async () => {
+    await expect(deleteAnalyticsSite(ctx(), 'abc')).rejects.toMatchObject({ code: 'NOT_FOUND' })
+  })
+
+  describe('the public hit route', () => {
+    const route = routes.find(candidate => candidate.path === '/hit')!
+    const post = (body: unknown, headers: Record<string, string> = { 'user-agent': FIREFOX }) =>
+      route.handler(ctx(null), { params: {}, query: {}, body, headers, ip: '203.0.113.1' })
+    const stored = async () => (await test.db.select().from(analyticsDaily)).length + (await test.db.select().from(analyticsSeen)).length + (await test.db.select().from(analyticsReferrers)).length
+
+    it('answers 204 and stores nothing for a malformed or oversized body, or without a user agent', async () => {
+      for (const body of [undefined, 'not json', 42, { nothing: true }, { path: 'x'.repeat(501) }, { path: '/', referrer: 'x'.repeat(2001) }]) {
+        expect(await post(body)).toMatchObject({ status: 204 })
+      }
+      expect(await post({ path: '/' }, {})).toMatchObject({ status: 204 })
+      expect(await stored()).toBe(0)
+    })
+
+    it('counts a well-formed hit (core hands a text/plain beacon over parsed)', async () => {
+      expect(await post({ path: '/', referrer: 'https://www.google.com/' })).toMatchObject({ status: 204 })
+      expect((await getAnalytics(ctx(), { days: 7 })).totals.views).toBe(1)
+    })
+  })
+
+  it('sends nothing from a script tag without a site key', () => {
+    expect(SCRIPT).toContain('if (!site) return')
+  })
+
+  describe('the retention purges, in the site’s time zone', () => {
+    // 22:30 UTC on the 13th is already the 14th in Amsterdam.
+    const now = new Date('2026-10-13T22:30:00Z')
+    const purge = (key: string) => analytics.retention!.find(rule => rule.key === key)!.purge!(test.db, now, now)
+
+    it('keeps only today’s hashes', async () => {
+      await test.db.insert(analyticsSeen).values([{ day: '2026-10-12', hash: 'a', path: '' }, { day: '2026-10-13', hash: 'b', path: '' }, { day: '2026-10-14', hash: 'c', path: '' }])
+      expect(await purge('visitors')).toBe(2)
+      expect((await test.db.select().from(analyticsSeen)).map(row => row.day)).toEqual(['2026-10-14'])
+    })
+
+    it('deletes counts and referrers before the converted date', async () => {
+      await test.db.insert(analyticsDaily).values([{ day: '2026-10-13', path: '', views: 1 }, { day: '2026-10-14', path: '', views: 1 }])
+      await test.db.insert(analyticsReferrers).values([{ day: '2026-10-13', host: 'a.example', views: 1 }, { day: '2026-10-14', host: 'a.example', views: 1 }])
+      expect(await purge('counts')).toBe(2)
+      expect((await test.db.select().from(analyticsDaily)).map(row => row.day)).toEqual(['2026-10-14'])
+      expect((await test.db.select().from(analyticsReferrers)).map(row => row.day)).toEqual(['2026-10-14'])
+    })
   })
 })
