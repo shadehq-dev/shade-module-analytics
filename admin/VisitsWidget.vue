@@ -2,7 +2,7 @@
 import type { AnalyticsReport } from '../shared/analytics'
 
 /**
- * Visits on the dashboard (decision 0038): the site's page views and visitors over the last 7, 30 or 90 days (the
+ * Visits on the dashboard (decision 0009 point 22): the site's page views and visitors over the last 7, 30 or 90 days (the
  * module's setting `days`, 30 when missing), and the way to the full report.
  */
 const props = defineProps<{ settings: Record<string, unknown> }>()
