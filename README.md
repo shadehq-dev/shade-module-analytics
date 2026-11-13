@@ -14,7 +14,9 @@ repository keeps that folder's history; earlier history is in SHADE's repository
 - **Counting**: while the plugin is on, its site part's head (`site/Head.astro`) sends each page view of the site as
   a beacon to `POST /api/v1/user/analytics/hit` (rate-limited per IP). Only addresses the site has count, and when the
   request names an origin it must be the site's (`siteUrl`). Per site and day at most 2,000 distinct paths and 500
-  referrer hosts are stored; the rest is added to one `(other)` row, so totals still add up.
+  referrer hosts are stored; the rest is added to one `(other)` row, so totals still add up. The caps keep the tables
+  from growing without limit, nothing more: hits counted at the same moment may each add a row and go over a cap by
+  a few. A hit for a registered site that is deleted at that moment leaves no counts behind.
 - **Other sites**: registered on the Analytics screen with their address, they get a script tag
   (`GET /api/v1/user/analytics/script.js`, loadable from other origins); only views sent from that address count.
 - **The screen**: *Analytics* in the admin (`/plugins/analytics/analytics`): views, visitors per day (a chart, and the
@@ -94,8 +96,8 @@ What [Analytics (plugin)](https://docs.shadehq.dev/guide/plugins/analytics) in t
   query and fragment are stripped, a visitor is new again the next day, older hashes stay until the purge deletes them, no IP is stored,
   links from the site itself are not referrers; bots, `/preview`, `/account` and non-paths are ignored; a 12-day
   period is refused; only paths the site has are counted once it knows them; another site registered with a key
-  counts only from its origin, apart from the own site's counts, and is deleted with its counts (a site id that is no
-  UUID is NOT_FOUND); the own site's hits count only from its origin; a full day folds new paths and referrer hosts into
+  counts only from its origin, apart from the own site's counts, and is deleted with its counts, also those of a hit
+  counted while it is deleted (a site id that is no UUID is NOT_FOUND); the own site's hits count only from its origin; a full day folds new paths and referrer hosts into
   `(other)`; the hit route answers 204 and stores nothing for a malformed or oversized body or no user agent; both
   retention purges, in the site's time zone. The script tag without `data-site` sends nothing.
 - `test/plugin.test.ts`: the manifest passes the loader's checks; its texts in English and Dutch.

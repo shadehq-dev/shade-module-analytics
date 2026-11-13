@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { tables, testInstance, TEST_DATABASE_URL, type TestInstance } from '@shadestack/plugin-sdk/testing'
 import analytics from '../../plugin.ts'
@@ -7,6 +7,7 @@ import { analyticsDaily, analyticsReferrers, analyticsSeen, analyticsSites } fro
 import { createAnalyticsSite, deleteAnalyticsSite, getAnalytics, listAnalyticsSites, MAX_PATHS_PER_DAY, MAX_REFERRERS_PER_DAY, OTHER, recordHit } from '../../server/analytics.ts'
 import { routes } from '../../server/routes.ts'
 import { SCRIPT } from '../../server/script.ts'
+import { hold, outcomeOf, untilWaiting } from '../testing/concurrency.ts'
 
 const FIREFOX = 'Mozilla/5.0 (Windows NT 10.0; rv:131.0) Gecko/20100101 Firefox/131.0'
 const SAFARI = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile Safari/604.1'
@@ -103,6 +104,19 @@ describe.skipIf(!TEST_DATABASE_URL)('analytics', () => {
     await deleteAnalyticsSite(ctx(), shop.id)
     await expect(getAnalytics(ctx(), { days: 7, site: shop.id }, day1)).rejects.toMatchObject({ code: 'NOT_FOUND' })
     expect(await test.db.select().from(analyticsDaily)).toEqual([])
+  })
+
+  it('leaves no counts for a site deleted while a hit for it is counted (N2)', async () => {
+    const shop = await createAnalyticsSite(ctx(), { name: 'Shop', address: 'https://shop.example.org' })
+    // The delete has removed the site and its counts, and stops before it commits (at its audit entry) while a hit comes in.
+    const release = await hold(test.db, sql`lock table audit_log in exclusive mode`)
+    const deleting = deleteAnalyticsSite(ctx(), shop.id)
+    await untilWaiting(test.db, 1, deleting)
+    const counting = recordHit(ctx(null), { path: '/cart', site: shop.key }, { ip: '203.0.113.1', userAgent: FIREFOX, origin: 'https://shop.example.org' }, day1)
+    await untilWaiting(test.db, 2, counting)
+    await release()
+    expect(await Promise.all([outcomeOf(deleting), outcomeOf(counting)])).toEqual(['ok', 'ok'])
+    for (const table of [analyticsDaily, analyticsSeen, analyticsReferrers]) expect(await test.db.select().from(table).where(eq(table.site, shop.id))).toEqual([])
   })
 
   it('keeps the distinct paths and referrers of a day bounded, folding the rest into one row', async () => {

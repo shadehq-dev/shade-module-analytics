@@ -17,7 +17,12 @@ import { analyticsDaily, analyticsReferrers, analyticsSeen, analyticsSites } fro
  * Days are days in the site's time zone (site setting `timeZone`, Europe/Amsterdam by default).
  */
 
-/** What one site stores per day: the distinct paths and the distinct referrer hosts. The rest is folded into `(other)`. */
+/**
+ * What one site stores per day: the distinct paths and the distinct referrer hosts. The rest is folded into `(other)`.
+ * The caps are abuse control, not exact (N1, concurrency pass): each hit counts the day's rows and adds its own without
+ * a lock, so hits arriving at the same moment can each see room and go over by a few, at most one per hit counted at
+ * once. Locking a day's counts for every hit would make every view of a busy site wait on the others.
+ */
 export const MAX_PATHS_PER_DAY = 2000
 export const MAX_REFERRERS_PER_DAY = 500
 /** The row that holds what did not fit under the caps (not a path, not a host name). */
@@ -69,6 +74,12 @@ export async function recordHit(ctx: ServiceContext, input: z.input<typeof Analy
   }
 
   await ctx.db.transaction(async (tx) => {
+    // A site deleted since it was read above leaves no counts behind (N2): its row is held (`key share`) until the hit
+    // is counted, so a delete running now is waited for and then seen, and one starting later deletes this hit's counts.
+    if (site) {
+      const [still] = await tx.select({ id: analyticsSites.id }).from(analyticsSites).where(eq(analyticsSites.id, site)).for('key share')
+      if (!still) return
+    }
     // A new value over the day's cap is folded into `(other)`, so forged hits cannot grow the tables without limit.
     const [{ paths, known }] = await tx.select({
       paths: sql<number>`count(*)::int`,
