@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import { PREVIEW_FILE } from '@shadestack/e2e/site-paths'
+import { signIn } from '@shadestack/e2e/helpers'
 
 /*
  * The head part on SHADE's built site, with this plugin installed and on (SHADE's e2e/plugin-config.ts). Run with
@@ -23,11 +24,7 @@ test('counts a page view without cookies', async ({ page, context }) => {
   await hit
   expect(await context.cookies()).toEqual([])
 
-  await page.goto(`${api}/login`)
-  await page.getByLabel('Email').fill(admin.email)
-  await page.getByLabel('Password').fill(admin.password)
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
-  await expect(page).not.toHaveURL(/\/login/)
+  await signIn(page, admin.email, admin.password, { at: api })
   await expect.poll(async () => {
     const report = await (await page.request.get(`${api}/api/plugins/analytics/report?days=7`)).json() as { pages: { path: string }[] }
     return report.pages.map(row => row.path)

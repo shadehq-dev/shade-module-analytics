@@ -7,7 +7,7 @@ import { analyticsDaily, analyticsReferrers, analyticsSeen, analyticsSites } fro
 import { createAnalyticsSite, deleteAnalyticsSite, getAnalytics, listAnalyticsSites, MAX_PATHS_PER_DAY, MAX_REFERRERS_PER_DAY, OTHER, recordHit } from '../../server/analytics.ts'
 import { routes } from '../../server/routes.ts'
 import { SCRIPT } from '../../server/script.ts'
-import { hold, outcomeOf, untilWaiting } from '../testing/concurrency.ts'
+import { holdLock, outcomeOf, untilWaiting } from '@shadestack/plugin-sdk/testing'
 
 const FIREFOX = 'Mozilla/5.0 (Windows NT 10.0; rv:131.0) Gecko/20100101 Firefox/131.0'
 const SAFARI = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile Safari/604.1'
@@ -109,7 +109,7 @@ describe.skipIf(!TEST_DATABASE_URL)('analytics', () => {
   it('leaves no counts for a site deleted while a hit for it is counted (N2)', async () => {
     const shop = await createAnalyticsSite(ctx(), { name: 'Shop', address: 'https://shop.example.org' })
     // The delete has removed the site and its counts, and stops before it commits (at its audit entry) while a hit comes in.
-    const release = await hold(test.db, sql`lock table audit_log in exclusive mode`)
+    const release = await holdLock(test.db, sql`lock table audit_log in exclusive mode`)
     const deleting = deleteAnalyticsSite(ctx(), shop.id)
     await untilWaiting(test.db, 1, deleting)
     const counting = recordHit(ctx(null), { path: '/cart', site: shop.key }, { ip: '203.0.113.1', userAgent: FIREFOX, origin: 'https://shop.example.org' }, day1)
