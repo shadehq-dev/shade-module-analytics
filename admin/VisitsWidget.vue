@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import type { AnalyticsReport } from '../shared/analytics'
+import DailyBars from './DailyBars.vue'
 
 /**
  * Visits on the dashboard (decision 0009 point 22): the site's page views and visitors over the last 7, 30 or 90 days (the
- * module's setting `days`, 30 when missing), and the way to the full report.
+ * module's setting `days`, 30 when missing), the views per day, and the way to the full report.
  */
 const props = defineProps<{ settings: Record<string, unknown> }>()
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const number = (value: number) => new Intl.NumberFormat(locale.value).format(value)
 
 const days = computed(() => {
   const chosen = Number(props.settings?.days)
@@ -19,7 +21,7 @@ const { data: report, status, error, refresh } = await useFetch<AnalyticsReport>
 </script>
 
 <template>
-  <div class="flex flex-col gap-3 text-sm" data-testid="analytics-visits-widget">
+  <div class="flex flex-1 flex-col gap-3 text-sm" data-testid="analytics-visits-widget">
     <p class="text-xs text-muted">
       {{ t('analytics.days', { count: days }) }}
     </p>
@@ -33,24 +35,27 @@ const { data: report, status, error, refresh } = await useFetch<AnalyticsReport>
         <dt class="text-muted">
           {{ t('analytics.views') }}
         </dt>
-        <dd class="text-3xl font-semibold text-highlighted">
-          {{ report.totals.views }}
+        <dd class="text-3xl font-semibold text-highlighted tabular-nums">
+          {{ number(report.totals.views) }}
         </dd>
       </div>
       <div class="flex flex-col-reverse">
         <dt class="text-muted">
           {{ t('analytics.visitors') }}
         </dt>
-        <dd class="text-3xl font-semibold text-highlighted">
-          {{ report.totals.visitors }}
+        <dd class="text-3xl font-semibold text-highlighted tabular-nums">
+          {{ number(report.totals.visitors) }}
         </dd>
       </div>
     </dl>
-    <div>
+    <DailyBars v-if="report && report.totals.views > 0" :daily="report.daily" :days="days" height="h-28" />
+    <div class="mt-auto">
       <UButton
         size="sm"
-        color="neutral"
-        variant="ghost"
+        color="primary"
+        variant="link"
+        trailing-icon="i-lucide-arrow-right"
+        class="px-0"
         to="/plugins/analytics/analytics"
         :label="t('analytics.widgets.visitsOpen')"
       />

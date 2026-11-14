@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { AnalyticsReport, AnalyticsSite } from '../shared/analytics'
+import DailyBars from './DailyBars.vue'
 
 /**
  * Site analytics (decision 0018): page views and visitors per day, the most visited pages and the sites visitors
@@ -60,7 +61,6 @@ async function copy(text: string) {
 const dateTime = (value: string) => formatDate(value)
 const number = (value: number) => new Intl.NumberFormat(locale.value).format(value)
 const dayLabel = (day: string) => new Intl.DateTimeFormat(locale.value, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${day}T00:00:00Z`))
-const highest = computed(() => Math.max(1, ...(report.value?.daily ?? []).map(row => row.views)))
 const periods = computed(() => [7, 30, 90].map(value => ({ label: t('analytics.days', { count: value }), value })))
 </script>
 
@@ -125,19 +125,7 @@ const periods = computed(() => [7, 30, 90].map(value => ({ label: t('analytics.d
           <h2 class="font-semibold text-highlighted">
             {{ t('analytics.perDay') }}
           </h2>
-          <div class="flex h-40 items-end gap-px rounded-md border border-default p-2" role="img" :aria-label="t('analytics.chart', { days: report.days })">
-            <div
-              v-for="row in report.daily"
-              :key="row.day"
-              class="flex-1 rounded-t-sm bg-primary/70"
-              :style="{ height: `${Math.max(2, (row.views / highest) * 100)}%` }"
-              :title="`${dayLabel(row.day)}: ${number(row.views)} ${t('analytics.viewsShort')}, ${number(row.visitors)} ${t('analytics.visitorsShort')}`"
-            />
-          </div>
-          <div v-if="report.daily.length" class="flex justify-between text-xs text-muted">
-            <span>{{ dayLabel(report.daily[0]!.day) }}</span>
-            <span>{{ dayLabel(report.daily[report.daily.length - 1]!.day) }}</span>
-          </div>
+          <DailyBars :daily="report.daily" :days="report.days" />
           <!-- The bars' figures as a table: the chart alone keeps them from a keyboard and a screen reader. -->
           <details v-if="report.daily.length" class="text-sm">
             <summary class="cursor-pointer text-muted">
