@@ -16,7 +16,10 @@ export default definePlugin({
   shade: '^0.1.0',
   description: 'Page views without cookies: of the site, and of other sites with a script tag.',
   // What it may do (SHADE decision 0008): its public routes (the counter and its script) and the admin's.
-  capabilities: { http: {}, adminPlaces: {} },
+  capabilities: { http: {}, adminPlaces: {}, consent: {} },
+  // Its head part sends each page view to this instance, without cookies or anything kept about the visitor past the
+  // day (SHADE decision 0018 point 7), so the site asks no consent for it.
+  consent: { exempt: { reason: 'Counts page views on this instance only: no cookies, no IP address or browser string kept, a visitor recognised for one day.' } },
 
   db: {
     tables: { analyticsSites, analyticsDaily, analyticsSeen, analyticsReferrers },
