@@ -73,7 +73,8 @@ What [Analytics (plugin)](https://docs.shadehq.dev/guide/plugins/analytics) in t
     `personalData` part: counts, plus the daily hash (pseudonymous, kept for one day at most, not linked to an account).
     Consent (SHADE decision 0018 point 7): exempt, with the category `statistics` (gating its head part) applying
     while the setting `askConsent` (a toggle, off by default) is on, through `consent.askWhen`; the
-    `onPluginSettings` hook asks for a rebuild when that setting changes.
+    `onPluginSettings` hook asks for a rebuild when that setting changes, as the plugin itself (SHADE delivers the
+    hook on its worker, decision 0051), so `uses` lists `rebuild.request`.
   - `shared/analytics.ts`: `AnalyticsHit` (`{ path, referrer?, site? }`), `AnalyticsQuery` (`days` 7/30/90,
     default 30; `site`), `CreateAnalyticsSiteInput`, `AnalyticsReport`, `AnalyticsSite`.
   - `server/analytics.ts`: `recordHit(ctx, hit, { ip, userAgent, origin? }, now?)` (public, no permission check,
