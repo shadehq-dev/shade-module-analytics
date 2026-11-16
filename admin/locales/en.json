@@ -63,6 +63,10 @@
       "days7": "Last 7 days",
       "days30": "Last 30 days",
       "days90": "Last 90 days"
+    },
+    "settings": {
+      "askConsent": "Ask visitors for consent before counting",
+      "askConsentHelp": "Off: SHADE counts without asking, since it stores and reads nothing on the visitor’s device. On: the consent banner asks for “Visitor statistics” first, and a visitor who does not allow it is not counted. Ask your own counsel which you need."
     }
   }
 }

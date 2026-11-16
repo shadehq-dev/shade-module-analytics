@@ -69,8 +69,11 @@ What [Analytics (plugin)](https://docs.shadehq.dev/guide/plugins/analytics) in t
 
 - Paths are from this repository's root.
   - `plugin.ts`: manifest (its four tables and migrations, routes, admin page and sidebar entry with `content.read`,
-    retention kinds `visitors` (fixed, one day) and `counts` (730 days, at least 90)). No settings, no permissions
-    of its own, no `personalData` part: counts, plus the daily hash (pseudonymous, kept for one day at most, not linked to an account).
+    retention kinds `visitors` (fixed, one day) and `counts` (730 days, at least 90)). No permissions of its own, no
+    `personalData` part: counts, plus the daily hash (pseudonymous, kept for one day at most, not linked to an account).
+    Consent (SHADE decision 0018 point 7): exempt, with the category `statistics` (gating its head part) applying
+    while the setting `askConsent` (a toggle, off by default) is on, through `consent.askWhen`; the
+    `onPluginSettings` hook asks for a rebuild when that setting changes.
   - `shared/analytics.ts`: `AnalyticsHit` (`{ path, referrer?, site? }`), `AnalyticsQuery` (`days` 7/30/90,
     default 30; `site`), `CreateAnalyticsSiteInput`, `AnalyticsReport`, `AnalyticsSite`.
   - `server/analytics.ts`: `recordHit(ctx, hit, { ip, userAgent, origin? }, now?)` (public, no permission check,
@@ -100,7 +103,9 @@ What [Analytics (plugin)](https://docs.shadehq.dev/guide/plugins/analytics) in t
   counted while it is deleted (a site id that is no UUID is NOT_FOUND); the own site's hits count only from its origin; a full day folds new paths and referrer hosts into
   `(other)`; the hit route answers 204 and stores nothing for a malformed or oversized body or no user agent; both
   retention purges, in the site's time zone. The script tag without `data-site` sends nothing.
-- `test/plugin.test.ts`: the manifest passes the loader's checks; its texts in English and Dutch.
+- `test/plugin.test.ts`: the manifest passes the loader's checks; its texts in English and Dutch; exempt, with the
+  `statistics` category, its head gate, `askWhen` and the `askConsent` toggle.
+- `test/server/analytics.test.ts` also: `askWhen` follows `askConsent`, and changing it asks for a rebuild.
 - `e2e/analytics.spec.ts` (SHADE's test instance with the plugin installed): a hit shown on the screen over 90 days
   with its referrer; another site added, its script loadable cross-origin, a hit from its origin counted and one from
   elsewhere not; its retention periods on the Settings screen; switched off, the hit route and the screen are gone;

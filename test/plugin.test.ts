@@ -8,10 +8,14 @@ describe('analytics manifest', () => {
     expect(() => validatePlugin(analytics)).not.toThrow()
   })
 
-  it('says why its head part needs no consent, so the site asks none for counting (SHADE decision 0018 point 6)', () => {
+  it('says why its head part needs no consent, and declares the category an owner may choose to ask for (SHADE decision 0018 points 6 and 7)', () => {
     expect(folderProblems(analytics, fileURLToPath(new URL('..', import.meta.url)))).toEqual([])
     expect(analytics.consent?.exempt?.reason).toMatch(/no cookies/)
-    expect(analytics.consent?.categories).toBeUndefined()
+    // The category applies only while the owner's setting asks (`askWhen`), and then gates the head part.
+    expect(analytics.consent?.categories?.map(category => category.key)).toEqual(['statistics'])
+    expect(analytics.consent?.head).toBe('statistics')
+    expect(typeof analytics.consent?.askWhen).toBe('function')
+    expect(analytics.settings?.fields).toContainEqual(expect.objectContaining({ kind: 'toggle', name: 'askConsent', defaultValue: false }))
   })
 
   it('has its texts in English and Dutch: admin texts and error messages', () => {

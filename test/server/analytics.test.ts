@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import { and, eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { tables, testInstance, TEST_DATABASE_URL, type TestInstance } from '@shadestack/plugin-sdk/testing'
+import { tables, testInstance, TEST_DATABASE_URL, updatePluginSettings, type TestInstance } from '@shadestack/plugin-sdk/testing'
 import analytics from '../../plugin.ts'
 import { analyticsDaily, analyticsReferrers, analyticsSeen, analyticsSites } from '../../server/analytics.sql.ts'
 import { createAnalyticsSite, deleteAnalyticsSite, getAnalytics, listAnalyticsSites, MAX_PATHS_PER_DAY, MAX_REFERRERS_PER_DAY, OTHER, recordHit } from '../../server/analytics.ts'
@@ -29,6 +29,23 @@ describe.skipIf(!TEST_DATABASE_URL)('analytics', () => {
   })
 
   const ctx = (role: 'admin' | 'editor' | 'ai' | null = 'admin') => test.ctx(role)
+
+  it('asks for consent only once the owner switches askConsent on (SHADE decision 0018 point 7)', async () => {
+    const askWhen = analytics.consent!.askWhen!
+    expect(await askWhen(ctx())).toBe(false)
+    await updatePluginSettings(ctx(), 'analytics', { values: { askConsent: true } })
+    expect(await askWhen(ctx())).toBe(true)
+    await updatePluginSettings(ctx(), 'analytics', { values: { askConsent: false } })
+    expect(await askWhen(ctx())).toBe(false)
+  })
+
+  it('rebuilds the site when askConsent changes, since its pages carry the banner as built', async () => {
+    const reasons: string[] = []
+    const watched = test.ctx('admin', { extra: { hooks: test.hooks, rebuild: { request: (reason: string) => { reasons.push(reason) }, flush: async () => {} } } })
+    await updatePluginSettings(watched, 'analytics', { values: { askConsent: true } })
+    await updatePluginSettings(watched, 'analytics', { values: { askConsent: false } })
+    expect(reasons).toEqual(['analytics: Asking for consent changed', 'analytics: Asking for consent changed'])
+  })
 
   const day1 = new Date('2026-10-12T10:00:00Z')
   const day2 = new Date('2026-10-13T10:00:00Z')

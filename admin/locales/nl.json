@@ -63,6 +63,10 @@
       "days7": "Laatste 7 dagen",
       "days30": "Laatste 30 dagen",
       "days90": "Laatste 90 dagen"
+    },
+    "settings": {
+      "askConsent": "Bezoekers eerst om toestemming vragen voor het tellen",
+      "askConsentHelp": "Uit: SHADE telt zonder te vragen, omdat het niets op het apparaat van de bezoeker opslaat of uitleest. Aan: de toestemmingsbanner vraagt eerst om “Bezoekersstatistieken”, en wie dat niet toestaat wordt niet geteld. Vraag je eigen adviseur wat voor jou geldt."
     }
   }
 }
