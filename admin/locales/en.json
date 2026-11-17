@@ -86,7 +86,7 @@
     "retention": {
       "visitors": "Analytics: recognising a visitor",
       "visitorsHelp": "Visitors are recognised for one day only; the next day nothing is left that links visits to them.",
-      "counts": "Analytics: page views, referrers, campaigns, page paths and goals per day",
+      "counts": "Analytics: page views and what is counted with them per day",
       "countsHelp": "Counts only, no visitors. Counted from the day itself."
     },
     "widgets": {
@@ -100,6 +100,24 @@
     "settings": {
       "askConsent": "Ask visitors for consent before counting",
       "askConsentHelp": "Off: SHADE counts without asking, since it stores and reads nothing on the visitor’s device. On: the consent banner asks for “Visitor statistics” first, and a visitor who does not allow it is not counted. Ask your own counsel which you need."
+    },
+    "breakdowns": {
+      "devices": "Devices",
+      "device": {
+        "phone": "Phone",
+        "tablet": "Tablet",
+        "desktop": "Desktop"
+      },
+      "countries": "Countries",
+      "countryCredit": "Countries from the free IP to Country Lite data (CC BY 4.0):",
+      "noCountryData": "This version of the plugin has no country data, so countries are not counted.",
+      "languages": "Languages",
+      "pageLanguage": "Page in",
+      "preferredLanguage": "Visitor prefers",
+      "notFound": "Pages not found",
+      "noNotFound": "No visits to pages that don't exist in this period.",
+      "unknown": "(unknown)",
+      "empty": "Nothing counted in this period."
     }
   }
 }

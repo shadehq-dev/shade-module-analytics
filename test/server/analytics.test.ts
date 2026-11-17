@@ -1,12 +1,15 @@
 import { fileURLToPath } from 'node:url'
 import { and, eq, sql } from 'drizzle-orm'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { runQueuedJobs, tables, testInstance, TEST_DATABASE_URL, updatePluginSettings, type TestInstance } from '@shadestack/plugin-sdk/testing'
 import analytics from '../../plugin.ts'
-import { analyticsCampaigns, analyticsDaily, analyticsGoals, analyticsGoalsDaily, analyticsPaths, analyticsReferrers, analyticsSeen, analyticsSites } from '../../server/analytics.sql.ts'
-import { campaignOf, createAnalyticsGoal, createAnalyticsSite, deleteAnalyticsGoal, deleteAnalyticsSite, getAnalytics, listAnalyticsSites, MAX_CAMPAIGNS_PER_DAY, MAX_GOAL_PAGES_PER_DAY, MAX_GOALS, MAX_PAGE_PAIRS_PER_DAY, MAX_PATHS_PER_DAY, MAX_REFERRERS_PER_DAY, OTHER, recordEvent, recordHit } from '../../server/analytics.ts'
+import { analyticsBreakdowns, analyticsCampaigns, analyticsDaily, analyticsGoals, analyticsGoalsDaily, analyticsPaths, analyticsReferrers, analyticsSeen, analyticsSites } from '../../server/analytics.sql.ts'
+import { campaignOf, createAnalyticsGoal, createAnalyticsSite, deleteAnalyticsGoal, deleteAnalyticsSite, getAnalytics, listAnalyticsSites, MAX_BREAKDOWN_VALUES_PER_DAY, MAX_CAMPAIGNS_PER_DAY, MAX_GOAL_PAGES_PER_DAY, MAX_GOALS, MAX_PAGE_PAIRS_PER_DAY, MAX_PATHS_PER_DAY, MAX_REFERRERS_PER_DAY, OTHER, primaryLanguage, recordEvent, recordHit } from '../../server/analytics.ts'
 import { routes } from '../../server/routes.ts'
 import { holdLock, outcomeOf, untilWaiting } from '@shadestack/plugin-sdk/testing'
+
+// The test country data instead of the shipped month's (203.0.113.0/24, the tests' addresses, is NL there).
+vi.mock('../../server/countries.data.ts', async () => ({ COUNTRY_DATA: (await import('../testing/fixtures/countries.ts')).COUNTRY_DATA }))
 
 const FIREFOX = 'Mozilla/5.0 (Windows NT 10.0; rv:131.0) Gecko/20100101 Firefox/131.0'
 const SAFARI = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile Safari/604.1'
@@ -25,6 +28,7 @@ describe.skipIf(!TEST_DATABASE_URL)('analytics', () => {
     await test.db.delete(analyticsReferrers)
     await test.db.delete(analyticsCampaigns)
     await test.db.delete(analyticsPaths)
+    await test.db.delete(analyticsBreakdowns)
     await test.db.delete(analyticsGoalsDaily)
     await test.db.delete(analyticsGoals)
     await test.db.delete(tables.publicPaths)
@@ -137,11 +141,11 @@ describe.skipIf(!TEST_DATABASE_URL)('analytics', () => {
     const release = await holdLock(test.db, sql`lock table audit_log in exclusive mode`)
     const deleting = deleteAnalyticsSite(ctx(), shop.id)
     await untilWaiting(test.db, 1, deleting)
-    const counting = recordHit(ctx(null), { path: '/cart', site: shop.key, referrer: 'https://shop.example.org/products', utm: { source: 'newsletter' } }, { ip: '203.0.113.1', userAgent: FIREFOX, origin: 'https://shop.example.org' }, day1)
+    const counting = recordHit(ctx(null), { path: '/cart', site: shop.key, referrer: 'https://shop.example.org/products', utm: { source: 'newsletter' }, device: 'phone' }, { ip: '203.0.113.1', userAgent: FIREFOX, origin: 'https://shop.example.org' }, day1)
     await untilWaiting(test.db, 2, counting)
     await release()
     expect(await Promise.all([outcomeOf(deleting), outcomeOf(counting)])).toEqual(['ok', 'ok'])
-    for (const table of [analyticsDaily, analyticsSeen, analyticsReferrers, analyticsCampaigns, analyticsPaths]) expect(await test.db.select().from(table).where(eq(table.site, shop.id))).toEqual([])
+    for (const table of [analyticsDaily, analyticsSeen, analyticsReferrers, analyticsCampaigns, analyticsPaths, analyticsBreakdowns]) expect(await test.db.select().from(table).where(eq(table.site, shop.id))).toEqual([])
   })
 
   it('keeps the distinct paths and referrers of a day bounded, folding the rest into one row', async () => {
@@ -275,6 +279,78 @@ describe.skipIf(!TEST_DATABASE_URL)('analytics', () => {
       expect(rows).toHaveLength(MAX_PAGE_PAIRS_PER_DAY + 1)
       expect(rows.find(row => row.from === OTHER)).toMatchObject({ to: OTHER, views: 2 })
       expect(rows.find(row => row.from === '/p0')).toMatchObject({ views: 2 })
+    })
+  })
+
+  describe('devices, countries, languages and not-found pages (AN5)', () => {
+    const view = (path: string, extra: { device?: 'phone' | 'tablet' | 'desktop', language?: string } = {}, client: { ip?: string, acceptLanguage?: string } = {}) =>
+      recordHit(ctx(null), { path, ...extra }, { ip: client.ip ?? '203.0.113.1', userAgent: FIREFOX, acceptLanguage: client.acceptLanguage ?? null }, day1)
+
+    it('reads a language tag’s primary code', () => {
+      expect(['en-GB', 'de-DE,de;q=0.9,en;q=0.8', ' NL ', 'fil', 'x!', 'english', '', null].map(primaryLanguage)).toEqual(['en', 'de', 'nl', 'fil', '', '', '', ''])
+    })
+
+    it('count each view by its device class, country and languages, apart from each other and from visitors', async () => {
+      await view('/', { device: 'phone', language: 'en-GB' }, { acceptLanguage: 'de-DE,de;q=0.9' })
+      await view('/', { device: 'phone', language: 'en' }, { acceptLanguage: 'de' })
+      await view('/', { device: 'desktop', language: 'nl' }, { ip: '2001:200:1::1', acceptLanguage: 'nl-NL' })
+      // An address the data doesn't know, and nothing about the device or languages.
+      await view('/', {}, { ip: '198.51.100.7' })
+      const report = await getAnalytics(ctx('editor'), { days: 7 }, day1)
+      expect(report.devices).toEqual([{ device: 'phone', views: 2 }, { device: 'desktop', views: 1 }])
+      expect(report.countries).toEqual([{ country: 'NL', views: 2 }, { country: 'JP', views: 1 }])
+      expect(report.countryData).toBe('2026-11')
+      expect(report.languages).toEqual([{ page: 'en', preferred: 'de', views: 2 }, { page: 'nl', preferred: 'nl', views: 1 }])
+      expect(report.totals.views).toBe(4)
+      // Only the class and the codes are kept: no address, no hash, no browser.
+      const stored = JSON.stringify(await test.db.select().from(analyticsBreakdowns))
+      expect(stored).not.toMatch(/203\.0\.113|2001:200|Firefox/)
+      expect(Object.keys((await test.db.select().from(analyticsBreakdowns))[0]!).sort()).toEqual(['day', 'kind', 'site', 'value', 'views'])
+    })
+
+    it('count a view of a path the site doesn’t have as a not-found page, not as a page view, once it knows its paths', async () => {
+      await view('/oude-blog')
+      expect((await getAnalytics(ctx(), { days: 7 }, day1)).notFound).toEqual([])
+      await test.db.delete(analyticsDaily)
+      await test.db.insert(tables.publicPaths).values([{ key: 'home:nl', path: '/' }])
+      await view('/oude-blog/', { device: 'phone' })
+      await view('/oude-blog?ref=x')
+      await view('/account/sign-in')
+      await view('/')
+      const report = await getAnalytics(ctx(), { days: 7 }, day1)
+      expect(report.notFound).toEqual([{ path: '/oude-blog', views: 2 }])
+      expect(report.totals.views).toBe(1)
+      expect(report.pages.map(page => page.path)).toEqual(['/'])
+      // Nothing else of the not-found view is counted.
+      expect(report.devices).toEqual([])
+      // Nor a goal on it.
+      await createAnalyticsGoal(ctx(), { name: 'get-started' })
+      await recordEvent(ctx(null), { goal: 'get-started', path: '/oude-blog' }, { userAgent: FIREFOX }, day1)
+      expect((await getAnalytics(ctx(), { days: 7 }, day1)).goals[0]!.count).toBe(0)
+    })
+
+    it('are kept per site, and go with a deleted site', async () => {
+      const shop = await createAnalyticsSite(ctx(), { name: 'Shop', address: 'https://shop.example.org' })
+      await recordHit(ctx(null), { path: '/cart', site: shop.key, device: 'tablet' }, { ip: '203.0.113.1', userAgent: FIREFOX, origin: shop.origin }, day1)
+      expect((await getAnalytics(ctx(), { days: 7, site: shop.id }, day1)).devices).toEqual([{ device: 'tablet', views: 1 }])
+      expect((await getAnalytics(ctx(), { days: 7 }, day1)).devices).toEqual([])
+      await deleteAnalyticsSite(ctx(), shop.id)
+      expect(await test.db.select().from(analyticsBreakdowns)).toEqual([])
+    })
+
+    it('keep a day’s not-found paths and language pairs bounded, folding new ones into (other)', async () => {
+      await test.db.insert(tables.publicPaths).values([{ key: 'home:nl', path: '/' }])
+      await test.db.insert(analyticsBreakdowns).values(Array.from({ length: MAX_BREAKDOWN_VALUES_PER_DAY['not-found'] }, (_, index) => ({ day: '2026-10-12', kind: 'not-found', value: `/gone-${index}`, views: 1 })))
+      await test.db.insert(analyticsBreakdowns).values(Array.from({ length: MAX_BREAKDOWN_VALUES_PER_DAY.language }, (_, index) => ({ day: '2026-10-12', kind: 'language', value: `l${index}>`, views: 1 })))
+      await view('/forged-1')
+      await view('/forged-2')
+      await view('/gone-0')
+      await view('/', { language: 'en' }, { acceptLanguage: 'de' })
+      const rows = await test.db.select().from(analyticsBreakdowns)
+      expect(rows.find(row => row.kind === 'not-found' && row.value === OTHER)).toMatchObject({ views: 2 })
+      expect(rows.find(row => row.kind === 'not-found' && row.value === '/gone-0')).toMatchObject({ views: 2 })
+      expect(rows.find(row => row.kind === 'language' && row.value === OTHER)).toMatchObject({ views: 1 })
+      expect((await getAnalytics(ctx(), { days: 7 }, day1)).languages).toContainEqual({ page: OTHER, preferred: OTHER, views: 1 })
     })
   })
 
@@ -436,7 +512,9 @@ describe.skipIf(!TEST_DATABASE_URL)('analytics', () => {
       await test.db.insert(analyticsGoalsDaily).values([{ day: '2026-10-13', goal: 'g', path: '/', count: 1 }, { day: '2026-10-14', goal: 'g', path: '/', count: 1 }])
       await test.db.insert(analyticsCampaigns).values([{ day: '2026-10-13', source: 's', medium: '', campaign: '', views: 1 }, { day: '2026-10-14', source: 's', medium: '', campaign: '', views: 1 }])
       await test.db.insert(analyticsPaths).values([{ day: '2026-10-13', from: '/a', to: '/b', views: 1 }, { day: '2026-10-14', from: '/a', to: '/b', views: 1 }])
-      expect(await purge('counts')).toBe(5)
+      await test.db.insert(analyticsBreakdowns).values([{ day: '2026-10-13', kind: 'device', value: 'phone', views: 1 }, { day: '2026-10-14', kind: 'device', value: 'phone', views: 1 }])
+      expect(await purge('counts')).toBe(6)
+      expect((await test.db.select().from(analyticsBreakdowns)).map(row => row.day)).toEqual(['2026-10-14'])
       expect((await test.db.select().from(analyticsPaths)).map(row => row.day)).toEqual(['2026-10-14'])
       expect((await test.db.select().from(analyticsCampaigns)).map(row => row.day)).toEqual(['2026-10-14'])
       expect((await test.db.select().from(analyticsDaily)).map(row => row.day)).toEqual(['2026-10-14'])

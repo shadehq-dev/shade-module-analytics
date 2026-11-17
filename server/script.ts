@@ -1,6 +1,6 @@
 /**
  * The script other sites include (decision 0018): it reads its own key (`data-site`) and address, and sends each page
- * view (with the address's campaign parameters, AN3), and each click on an element with `data-goal` (AN2), the way
+ * view (with the address's campaign parameters, AN3, the device's class and the page's language, AN5), and each click on an element with `data-goal` (AN2), the way
  * SHADE's own site does: a beacon as text, no cookies, nothing when the browser asks not to be tracked.
  */
 export const SCRIPT = `(() => {
@@ -20,7 +20,9 @@ export const SCRIPT = `(() => {
   const send = () => {
     const query = new URLSearchParams(location.search)
     const utm = { source: query.get('utm_source') || undefined, medium: query.get('utm_medium') || undefined, campaign: query.get('utm_campaign') || undefined }
-    beacon('hit', { path: location.pathname, referrer: referrer || undefined, utm: utm.source || utm.medium || utm.campaign ? utm : undefined })
+    // The device's class and the page's language (AN5): only the class and the code are sent.
+    const device = matchMedia('(pointer: coarse)').matches ? (Math.min(screen.width, screen.height) < 600 ? 'phone' : 'tablet') : 'desktop'
+    beacon('hit', { path: location.pathname, referrer: referrer || undefined, utm: utm.source || utm.medium || utm.campaign ? utm : undefined, device, language: document.documentElement.lang || undefined })
   }
   send()
   // A click on an element with \`data-goal\`, or inside one, counts that goal on this page; a middle click too.

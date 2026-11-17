@@ -15,7 +15,11 @@ export const AnalyticsHit = z.object({
   /** Another site's key (decision 0018); SHADE's own site sends none. */
   site: z.string().max(64).optional(),
   /** The campaign parameters in the page's address, when it has them (AN3): `utm_source`, `utm_medium`, `utm_campaign`. */
-  utm: z.object({ source: z.string().max(500).optional(), medium: z.string().max(500).optional(), campaign: z.string().max(500).optional() }).optional()
+  utm: z.object({ source: z.string().max(500).optional(), medium: z.string().max(500).optional(), campaign: z.string().max(500).optional() }).optional(),
+  /** The device's class at that moment (AN5), worked out in the browser; nothing else of the screen is sent. */
+  device: z.enum(['phone', 'tablet', 'desktop']).optional(),
+  /** The page's language (AN5), as its `lang` says (`nl`, `en-GB`). */
+  language: z.string().max(35).optional()
 })
 export type AnalyticsHit = z.infer<typeof AnalyticsHit>
 
@@ -81,6 +85,21 @@ export interface AnalyticsReport {
    * (`to`); both `(other)` for those past the day's cap.
    */
   paths: { from: string, to: string, views: number }[]
+  /** Page views by the device's class (AN5): phone, tablet and desktop, those with views. */
+  devices: { device: string, views: number }[]
+  /**
+   * Page views by country (AN5), top 20: the two-letter code from DB-IP's IP to Country Lite, of the month
+   * `countryData` names (null: the plugin has no country data, so none are counted).
+   */
+  countries: { country: string, views: number }[]
+  countryData: string | null
+  /**
+   * Page views by the page's language and the visitor's preferred one (AN5), top 20: primary codes (`en`, `de`),
+   * `''` where one wasn't known.
+   */
+  languages: { page: string, preferred: string, views: number }[]
+  /** Views of the not-found page by the path asked for (AN5), top 20. */
+  notFound: { path: string, views: number }[]
   /**
    * Every goal the admin defined, by name, zeros included: how often it was reached in the period, per day (aligned
    * with `daily`) and on which pages (top 10).

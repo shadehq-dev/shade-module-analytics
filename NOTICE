@@ -3,5 +3,11 @@ Copyright 2026 RG Digital (rg-digital.dev)
 
 This product is based on SHADE (https://shadehq.dev).
 
+Country lookup: IP to Country Lite by DB-IP (https://db-ip.com), licensed under the
+Creative Commons Attribution 4.0 International licence
+(https://creativecommons.org/licenses/by/4.0/). server/countries.data.ts is made from it
+by `pnpm data:countries`, repacked: neighbouring ranges of one country merged, IPv6 ranges
+kept by their first 64 bits, gaps marked unknown.
+
 Brand assets in .github/brand/ are not covered by the Apache License. See
 https://github.com/shadehq-dev/shade/blob/main/TRADEMARKS.md.

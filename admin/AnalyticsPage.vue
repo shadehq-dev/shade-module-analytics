@@ -46,6 +46,18 @@ async function removeSite(item: AnalyticsSite) {
     toast.add({ title: t('analytics.sites.removeFailed'), description: apiErrorMessage(failure), color: 'error' })
   }
 }
+// Countries and languages (AN5) by name in the admin's language; the code where the browser has no name for it.
+const regionNames = computed(() => new Intl.DisplayNames([locale.value], { type: 'region' }))
+const languageNames = computed(() => new Intl.DisplayNames([locale.value], { type: 'language' }))
+const nameOf = (names: Intl.DisplayNames, code: string) => {
+  if (!code) return t('analytics.breakdowns.unknown')
+  if (code === '(other)') return code
+  try {
+    return names.of(code) ?? code
+  } catch {
+    return code
+  }
+}
 // Goals (AN1): defined here, sent by the sites; the report holds every goal with its counts.
 const addingGoal = ref(false)
 const newGoal = ref('')
@@ -313,6 +325,98 @@ const periods = computed(() => [7, 30, 90].map(value => ({ label: t('analytics.d
             {{ t('analytics.paths.empty') }}
           </p>
         </section>
+
+        <!-- Devices, countries, languages and not-found pages (AN5): counts of one thing about each view, never joined. -->
+        <div class="grid gap-6 lg:grid-cols-2">
+          <section class="flex flex-col gap-2">
+            <h2 class="font-semibold text-highlighted">
+              {{ t('analytics.breakdowns.devices') }}
+            </h2>
+            <ul class="flex flex-col text-sm" data-testid="analytics-devices">
+              <li v-for="row in report.devices" :key="row.device" class="flex justify-between border-t border-default py-1">
+                <span>{{ ['phone', 'tablet', 'desktop'].includes(row.device) ? t(`analytics.breakdowns.device.${row.device}`) : row.device }}</span>
+                <span>{{ number(row.views) }}</span>
+              </li>
+            </ul>
+            <p v-if="!report.devices.length" class="text-sm text-muted">
+              {{ t('analytics.breakdowns.empty') }}
+            </p>
+          </section>
+          <section class="flex flex-col gap-2">
+            <h2 class="font-semibold text-highlighted">
+              {{ t('analytics.breakdowns.countries') }}
+            </h2>
+            <ul class="flex flex-col text-sm" data-testid="analytics-countries">
+              <li v-for="row in report.countries" :key="row.country" class="flex justify-between gap-2 border-t border-default py-1">
+                <span class="min-w-0 truncate" :title="row.country">{{ nameOf(regionNames, row.country) }}</span>
+                <span>{{ number(row.views) }}</span>
+              </li>
+            </ul>
+            <p v-if="!report.countries.length" class="text-sm text-muted">
+              {{ report.countryData ? t('analytics.breakdowns.empty') : t('analytics.breakdowns.noCountryData') }}
+            </p>
+            <!-- DB-IP's licence (CC BY 4.0) asks for this credit where its data is used. -->
+            <p class="text-xs text-muted" data-testid="analytics-country-credit">
+              {{ t('analytics.breakdowns.countryCredit') }}
+              <a href="https://db-ip.com" target="_blank" rel="noopener" class="underline">IP Geolocation by DB-IP</a>
+              <template v-if="report.countryData">
+                ({{ report.countryData }})
+              </template>
+            </p>
+          </section>
+          <section class="flex flex-col gap-2">
+            <h2 class="font-semibold text-highlighted">
+              {{ t('analytics.breakdowns.languages') }}
+            </h2>
+            <div v-if="report.languages.length" class="overflow-x-auto">
+              <table class="w-full table-fixed text-sm" data-testid="analytics-languages">
+                <thead class="text-left text-muted">
+                  <tr>
+                    <th class="py-1 font-normal">
+                      {{ t('analytics.breakdowns.pageLanguage') }}
+                    </th>
+                    <th class="py-1 font-normal">
+                      {{ t('analytics.breakdowns.preferredLanguage') }}
+                    </th>
+                    <th class="w-24 py-1 text-right font-normal">
+                      {{ t('analytics.viewsShort') }}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="row in report.languages" :key="`${row.page}>${row.preferred}`" class="border-t border-default">
+                    <td class="truncate py-1" :title="row.page">
+                      {{ nameOf(languageNames, row.page) }}
+                    </td>
+                    <td class="truncate py-1" :title="row.preferred">
+                      {{ nameOf(languageNames, row.preferred) }}
+                    </td>
+                    <td class="py-1 text-right">
+                      {{ number(row.views) }}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p v-else class="text-sm text-muted">
+              {{ t('analytics.breakdowns.empty') }}
+            </p>
+          </section>
+          <section class="flex flex-col gap-2">
+            <h2 class="font-semibold text-highlighted">
+              {{ t('analytics.breakdowns.notFound') }}
+            </h2>
+            <ul class="flex flex-col text-sm" data-testid="analytics-not-found">
+              <li v-for="row in report.notFound" :key="row.path" class="flex justify-between gap-2 border-t border-default py-1">
+                <span class="min-w-0 truncate font-mono" :title="row.path">{{ row.path }}</span>
+                <span>{{ number(row.views) }}</span>
+              </li>
+            </ul>
+            <p v-if="!report.notFound.length" class="text-sm text-muted">
+              {{ t('analytics.breakdowns.noNotFound') }}
+            </p>
+          </section>
+        </div>
 
         <!-- Goals (AN1): what visitors did on a page, by a name defined here; the site sends it. -->
         <UPageCard

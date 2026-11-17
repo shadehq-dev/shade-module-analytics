@@ -27,6 +27,19 @@ repository keeps that folder's history; earlier history is in SHADE's repository
   per site and day, the rest under `(other)` to `(other)`. No hash and no visitors: pairs are never chained into a
   visitor's way through the site. In a single-page app, the other sites' script sends the previous address as the
   next view's referrer.
+- **Devices, countries, languages, not-found pages** (batch AN5), one table (`analytics_breakdowns`, by `kind`), each
+  counted alone per site and day, no hash:
+  - `device`: `phone`, `tablet` or `desktop`, worked out in the browser (a coarse pointer is a phone below a 600 px
+    short side of the screen, else a tablet; a fine pointer a desktop); only the class is sent.
+  - `country`: the two-letter code of the request's IP address, looked up on the instance in DB-IP's IP to Country
+    Lite (CC BY 4.0) shipped in `server/countries.data.ts`; the address is not kept. `ZZ` and unknown addresses
+    count nothing. Without data (`month: null`) no countries are counted, and the screen says so.
+  - `language`: the page's language (the head part's `locale`, other sites' `<html lang>`) and the visitor's
+    preferred one (the first of `Accept-Language`), both as primary codes, stored as `en>de`; at most 200 pairs a day.
+  - `not-found`: an own-site view of a path the site doesn't have (not in `public_paths`, once publishing filled
+    it), which is the site's not-found page: counted here by its path and nothing else (not a page view, no goal); at
+    most 2,000 paths a day. Other sites don't report not-found pages.
+  - The rest past a cap counts as `(other)`. The screen credits DB-IP under *Countries*, as the licence asks.
 - **Other sites**: registered on the Analytics screen with their address, they get a script tag
   (`GET /api/v1/user/analytics/script.js`, loadable from other origins); only views sent from that address count.
 - **Goals**: names an admin defines on the screen (at most 50; lower case letters, digits and dashes, such as
@@ -73,11 +86,16 @@ and `shade/apps/api`), Postgres (`SHADE_TEST_DATABASE_URL`) and Redis (SHADE's t
 
 ## Releasing it
 ```
+pnpm data:countries                                    # server/countries.data.ts from this month's DB-IP file
 pnpm package                                           # dist/analytics-<version>.shade-plugin.json
 pnpm exec shade-plugin sign dist/analytics-<version>.shade-plugin.json --name <key name> --key <private key file>
 ```
 
 An instance installs the signed package on its Plugins screen when it trusts the key (`SHADE_TRUSTED_PLUGIN_KEYS`).
+`pnpm data:countries` downloads DB-IP's free *IP to Country Lite* for this month (last month's while this month's
+isn't out) and writes `server/countries.data.ts`, which is committed and ships in the package; given a file it reads
+that instead. DB-IP publishes a new file monthly: run it before every release, and release at least monthly to keep
+the countries current. The instance never downloads anything. The credit is in `NOTICE` and on the screen.
 The private key never goes in this repository. Raise `version` in `plugin.ts` and `package.json` for every release.
 
 See *Writing a plugin* in the SHADE docs, and *Analytics* for what it does.
@@ -116,7 +134,10 @@ What [Analytics (plugin)](https://docs.shadehq.dev/guide/plugins/analytics) in t
     `__drizzle_migrations_analytics`; `analytics_campaigns` (key site + day + source + medium + campaign, index on
     day) in `0002_campaigns.sql`; `analytics_paths` (columns `from_path`, `to_path`; key site + day + from + to, index
     on day) in `0003_paths.sql`. `campaignOf` in `server/analytics.ts` cleans a hit's `utm`; `countedPath` says how a
-    path counts (hits and the page a view came from), `previousPage` reads the latter from the referrer.
+    path counts (hits and the page a view came from), `previousPage` reads the latter from the referrer;
+    `primaryLanguage` and `countBreakdown` count AN5's breakdowns in `analytics_breakdowns` (`0004_breakdowns.sql`).
+  - `server/countries.ts`: `countryOf(ip)` (binary search in the data, decoded once) and `packCountries(csv, month)`,
+    which `scripts/countries.ts` (`pnpm data:countries`) uses to write `server/countries.data.ts`.
   - `server/routes.ts`: `POST /hit`, `POST /event` and `GET /script.js` (public, at `/api/v1/user/analytics/…`; the
     script with `crossOrigin: true`), `GET /report`, `GET`/`POST /sites`, `DELETE /sites/:id`, `POST /goals`,
     `DELETE /goals/:name` (session, at `/api/plugins/analytics/…`). `server/script.ts`: the script other sites include.
@@ -148,7 +169,12 @@ What [Analytics (plugin)](https://docs.shadehq.dev/guide/plugins/analytics) in t
   deleted site; a full day folds new campaigns into `(other)`; the counts purge covers them. Page paths (AN4): a pair
   from the view's own referrer on the site's host, normalised, not for other hosts, no referrer or the same page;
   only from pages that count; per site, gone with a deleted site; a full day folds new pairs into `(other)`. The
-  other sites' script sends the previous address as a single-page app's referrer.
+  other sites' script sends the previous address as a single-page app's referrer. AN5: views counted by device,
+  country (the test data, `test/testing/fixtures/countries.ts`) and language pair, apart from each other, nothing
+  of the address kept; a path the site lacks counted as not found and nothing else, once it knows its paths; per
+  site, deleted with it; caps; the purge. `test/server/countries.test.ts`: IPv4, IPv6 and mapped addresses, gaps,
+  the end of the space, no data; `packCountries` merges neighbours, refuses a changed format, and the shipped data
+  reads. The script test: the device class and the page's language, nothing else of the screen.
 - `test/plugin.test.ts`: the manifest passes the loader's checks; its texts in English and Dutch; exempt, with the
   `statistics` category, its head gate, `askWhen` and the `askConsent` toggle.
 - `test/server/starters.test.ts`: each starter is a component the website editor takes (`checkComponent`), counting

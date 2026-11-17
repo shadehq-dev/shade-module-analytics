@@ -1,9 +1,11 @@
 import { randomBytes } from 'node:crypto'
 import { and, asc, count, desc, eq, gte, lte, ne, sql } from 'drizzle-orm'
 import * as z from 'zod'
-import { addDays, assertCan, conflict, localParts, notFound, parseInput, isSitePath, readSiteSettings, recordAudit, type ServiceContext, teamMemberIdOf, validation } from '@shadestack/plugin-sdk/server'
+import { COUNTRY_DATA } from './countries.data.ts'
+import { countryOf } from './countries.ts'
+import { addDays, assertCan, conflict, type DbOrTx, localParts, notFound, parseInput, isSitePath, readSiteSettings, recordAudit, type ServiceContext, teamMemberIdOf, validation } from '@shadestack/plugin-sdk/server'
 import { AnalyticsEvent, AnalyticsHit, AnalyticsQuery, CreateAnalyticsGoalInput, CreateAnalyticsSiteInput, type AnalyticsReport, type AnalyticsSite } from '../shared/analytics.ts'
-import { analyticsCampaigns, analyticsDaily, analyticsGoals, analyticsGoalsDaily, analyticsPaths, analyticsReferrers, analyticsSeen, analyticsSites } from './analytics.sql.ts'
+import { analyticsBreakdowns, analyticsCampaigns, analyticsDaily, analyticsGoals, analyticsGoalsDaily, analyticsPaths, analyticsReferrers, analyticsSeen, analyticsSites } from './analytics.sql.ts'
 
 /*
  * Site analytics (decision 0018). The site's head part reports a page view (`recordHit`, public); editors read the
@@ -29,6 +31,12 @@ export const MAX_REFERRERS_PER_DAY = 500
 export const MAX_CAMPAIGNS_PER_DAY = 500
 /** Distinct page pairs (from one page to another) one site stores per day (AN4), like paths. */
 export const MAX_PAGE_PAIRS_PER_DAY = 2000
+/**
+ * Distinct values one site stores per day of each breakdown (AN5): the rest counts as `(other)`. Devices and countries
+ * are bounded by what they can be; languages and not-found paths come from the page and can be forged, so they are capped.
+ */
+export const MAX_BREAKDOWN_VALUES_PER_DAY = { 'device': 3, 'country': 300, 'language': 200, 'not-found': 2000 } as const
+type BreakdownKind = keyof typeof MAX_BREAKDOWN_VALUES_PER_DAY
 /** The longest campaign parameter kept; longer ones are cut. */
 export const MAX_CAMPAIGN_LENGTH = 100
 /** Distinct goal and page pairs one site stores per day (AN1); a new pair past it counts on the goal's `(other)` page. */
@@ -43,7 +51,7 @@ export const OTHER = '(other)'
 
 const BOTS = /bot|crawl|spider|slurp|preview|monitor|headless|lighthouse|curl|wget|python|httpclient|facebookexternalhit/i
 
-type Client = { ip: string | null, userAgent: string | null, origin?: string | null }
+type Client = { ip: string | null, userAgent: string | null, origin?: string | null, acceptLanguage?: string | null }
 
 /**
  * A view's campaign (AN3), or null without one: each parameter trimmed, in lower case (so `Newsletter` and
@@ -59,6 +67,12 @@ export function campaignOf(utm: AnalyticsHit['utm']): { source: string, medium: 
   return found.source || found.medium || found.campaign ? found : null
 }
 
+/** A language tag's primary code in lower case (`en-GB` → `en`), or `''` when it isn't one. */
+export function primaryLanguage(tag: string | null | undefined): string {
+  const code = (tag ?? '').trim().split(/[-_;,]/)[0]!.toLowerCase()
+  return /^[a-z]{2,3}$/.test(code) ? code : ''
+}
+
 /**
  * Where a page view or a goal counts, and on which path (cut at `?` or `#`, no trailing slash); null where it does not:
  * - SHADE's own site (no `site`): not for paths that are not the site's pages, nor when the request names an origin
@@ -72,27 +86,48 @@ async function sourceOf(ctx: ServiceContext, sent: { path: string, site?: string
     const [registered] = await ctx.db.select().from(analyticsSites).where(eq(analyticsSites.key, sent.site))
     if (!registered || !origin || origin !== registered.origin) return null
     const path = await countedPath(ctx, sent.path, false)
-    return path ? { site: registered.id, path, ownHost: new URL(registered.origin).hostname.toLowerCase(), settings } : null
+    return path ? { site: registered.id, path, ownHost: new URL(registered.origin).hostname.toLowerCase(), settings, missing: false } : null
   }
-  const path = await countedPath(ctx, sent.path, true)
+  const path = pagePath(sent.path)
   if (!path) return null
   // Beacons from the site carry its origin; a request without an Origin header is not refused (not a browser).
   const siteUrl = new URL(settings.siteUrl)
   if (origin && origin !== siteUrl.origin) return null
-  return { site: '', path, ownHost: siteUrl.hostname.toLowerCase(), settings }
+  // A path the site doesn't have is its not-found page (AN5): counted there only, not as a page view.
+  return { site: '', path, ownHost: siteUrl.hostname.toLowerCase(), settings, missing: !(await isSitePath(ctx.db, path)) }
 }
 
 /**
- * A path as it counts (cut at `?` or `#`, no trailing slash), or null where it does not. For SHADE's own site (`own`)
- * not the site's tools, and only addresses the site has (its published pages and item pages, `public_paths`), so
- * scripted hits cannot add made-up paths; until the first publish fills that list, every path counts.
+ * A path as it is counted (cut at `?` or `#`, no trailing slash), or null where it never counts: not a path, or for
+ * SHADE's own site (`own`) one of the site's tools.
  */
-async function countedPath(ctx: ServiceContext, sent: string, own: boolean): Promise<string | null> {
+function pagePath(sent: string, own = true): string | null {
   const path = sent.split(/[?#]/)[0]!.replace(/\/+$/, '') || '/'
   if (!path.startsWith('/')) return null
-  if (!own) return path
-  if (/^\/(preview|account|pagefind|_astro|_server-islands)(\/|$)/.test(path)) return null
+  if (own && /^\/(preview|account|pagefind|_astro|_server-islands)(\/|$)/.test(path)) return null
+  return path
+}
+
+/**
+ * A path as it counts, or null where it does not (`pagePath`). For SHADE's own site (`own`) only addresses the site
+ * has (its published pages and item pages, `public_paths`), so scripted hits cannot add made-up paths; until the first
+ * publish fills that list, every path counts.
+ */
+async function countedPath(ctx: ServiceContext, sent: string, own: boolean): Promise<string | null> {
+  const path = pagePath(sent, own)
+  if (!path || !own) return path
   return await isSitePath(ctx.db, path) ? path : null
+}
+
+/** Counts one view under a breakdown's value (AN5); a new value past the day's cap counts as `(other)`. */
+async function countBreakdown(tx: DbOrTx, site: string, day: string, kind: BreakdownKind, value: string): Promise<void> {
+  const [{ values, same }] = await tx.select({
+    values: sql<number>`count(*)::int`,
+    same: sql<number>`(count(*) filter (where ${analyticsBreakdowns.value} = ${value}))::int`
+  }).from(analyticsBreakdowns).where(and(eq(analyticsBreakdowns.site, site), eq(analyticsBreakdowns.day, day), eq(analyticsBreakdowns.kind, kind), ne(analyticsBreakdowns.value, OTHER))) as [{ values: number, same: number }]
+  const counted = same || values < MAX_BREAKDOWN_VALUES_PER_DAY[kind] ? value : OTHER
+  await tx.insert(analyticsBreakdowns).values({ site, day, kind, value: counted, views: 1 })
+    .onConflictDoUpdate({ target: [analyticsBreakdowns.site, analyticsBreakdowns.day, analyticsBreakdowns.kind, analyticsBreakdowns.value], set: { views: sql`${analyticsBreakdowns.views} + 1` } })
 }
 
 /**
@@ -123,6 +158,14 @@ export async function recordHit(ctx: ServiceContext, input: z.input<typeof Analy
   const { site, path, ownHost, settings } = source
 
   const day = localParts(now, settings.timeZone).date
+  if (source.missing) {
+    await ctx.db.transaction(tx => countBreakdown(tx, site, day, 'not-found', path))
+    return
+  }
+  // Device, country and languages (AN5): only the class and the codes; the address is looked up here and not kept.
+  const country = countryOf(client.ip)
+  const page = primaryLanguage(hit.language)
+  const preferred = primaryLanguage(client.acceptLanguage)
   const hash = ctx.vault.hash(`analytics|${site}|${day}|${client.ip ?? ''}|${client.userAgent}`)
   let referrer: string | null = null
   try {
@@ -165,6 +208,9 @@ export async function recordHit(ctx: ServiceContext, input: z.input<typeof Analy
       await tx.insert(analyticsReferrers).values({ site, day, host, views: 1 })
         .onConflictDoUpdate({ target: [analyticsReferrers.site, analyticsReferrers.day, analyticsReferrers.host], set: { views: sql`${analyticsReferrers.views} + 1` } })
     }
+    if (hit.device) await countBreakdown(tx, site, day, 'device', hit.device)
+    if (country) await countBreakdown(tx, site, day, 'country', country)
+    if (page || preferred) await countBreakdown(tx, site, day, 'language', `${page}>${preferred}`)
     if (from) {
       // A new pair over the day's cap counts as `(other)` to `(other)`, so the pairs' total still adds up.
       const [{ pairs, same }] = await tx.select({
@@ -205,7 +251,7 @@ export async function recordEvent(ctx: ServiceContext, input: z.input<typeof Ana
   if (!defined) throw notFound('Unknown goal')
   if (!client.userAgent || BOTS.test(client.userAgent)) return
   const source = await sourceOf(ctx, event, client.origin)
-  if (!source) return
+  if (!source || source.missing) return
   const { site, path, settings } = source
   const day = localParts(now, settings.timeZone).date
 
@@ -255,7 +301,12 @@ export async function getAnalytics(ctx: ServiceContext, query: z.input<typeof An
     rank: sql<number>`row_number() over (partition by ${analyticsGoalsDaily.goal} order by sum(${analyticsGoalsDaily.count}) desc, ${analyticsGoalsDaily.path})`.as('rank')
   }).from(analyticsGoalsDaily).where(inGoalPeriod).groupBy(analyticsGoalsDaily.goal, analyticsGoalsDaily.path).as('ranked')
 
-  const [totals, pages, referrers, campaigns, paths, goals, goalDays, goalPages] = await Promise.all([
+  // Each breakdown's values in the period, most viewed first, at most 20 (all three devices).
+  const breakdown = (kind: BreakdownKind) => ctx.db.select({ value: analyticsBreakdowns.value, views: sql<number>`sum(${analyticsBreakdowns.views})::int` })
+    .from(analyticsBreakdowns).where(and(eq(analyticsBreakdowns.site, site), eq(analyticsBreakdowns.kind, kind), gte(analyticsBreakdowns.day, from)))
+    .groupBy(analyticsBreakdowns.value).orderBy(desc(sql`sum(${analyticsBreakdowns.views})`), asc(analyticsBreakdowns.value)).limit(20)
+
+  const [totals, pages, referrers, campaigns, paths, devices, countries, languages, missing, goals, goalDays, goalPages] = await Promise.all([
     ctx.db.select({ day: analyticsDaily.day, views: analyticsDaily.views, visitors: analyticsDaily.visitors })
       .from(analyticsDaily).where(and(inPeriod, eq(analyticsDaily.path, ''))),
     ctx.db.select({
@@ -279,6 +330,10 @@ export async function getAnalytics(ctx: ServiceContext, query: z.input<typeof An
       .from(analyticsPaths).where(and(eq(analyticsPaths.site, site), gte(analyticsPaths.day, from)))
       .groupBy(analyticsPaths.from, analyticsPaths.to)
       .orderBy(desc(sql`sum(${analyticsPaths.views})`), asc(analyticsPaths.from), asc(analyticsPaths.to)).limit(20),
+    breakdown('device'),
+    breakdown('country'),
+    breakdown('language'),
+    breakdown('not-found'),
     ctx.db.select({ name: analyticsGoals.name }).from(analyticsGoals).orderBy(asc(analyticsGoals.name)),
     ctx.db.select({ goal: analyticsGoalsDaily.goal, day: analyticsGoalsDaily.day, count: sql<number>`sum(${analyticsGoalsDaily.count})::int` })
       .from(analyticsGoalsDaily).where(inGoalPeriod).groupBy(analyticsGoalsDaily.goal, analyticsGoalsDaily.day),
@@ -301,6 +356,14 @@ export async function getAnalytics(ctx: ServiceContext, query: z.input<typeof An
     referrers,
     campaigns,
     paths,
+    devices: devices.map(({ value, views }) => ({ device: value, views })),
+    countries: countries.map(({ value, views }) => ({ country: value, views })),
+    countryData: COUNTRY_DATA.month,
+    languages: languages.map(({ value, views }) => {
+      const [page = '', preferred = ''] = value === OTHER ? [OTHER, OTHER] : value.split('>')
+      return { page, preferred, views }
+    }),
+    notFound: missing.map(({ value, views }) => ({ path: value, views })),
     // A deleted goal's counts go with it, so the defined goals are all there is.
     goals: goals.map(({ name }) => {
       const perDay = new Map(goalDays.filter(row => row.goal === name).map(row => [row.day, row.count]))
@@ -364,7 +427,7 @@ export async function deleteAnalyticsSite(ctx: ServiceContext, id: string): Prom
   await ctx.db.transaction(async (tx) => {
     const [deleted] = await tx.delete(analyticsSites).where(eq(analyticsSites.id, id)).returning()
     if (!deleted) throw notFound('Site not found')
-    for (const table of [analyticsDaily, analyticsSeen, analyticsReferrers, analyticsCampaigns, analyticsPaths, analyticsGoalsDaily]) await tx.delete(table).where(eq(table.site, id))
+    for (const table of [analyticsDaily, analyticsSeen, analyticsReferrers, analyticsCampaigns, analyticsPaths, analyticsBreakdowns, analyticsGoalsDaily]) await tx.delete(table).where(eq(table.site, id))
     await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'analytics_site', targetId: id, summary: `Stopped counting page views of ${deleted.name} and deleted its counts` })
   })
 }

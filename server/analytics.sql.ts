@@ -107,3 +107,20 @@ export const analyticsPaths = pgTable('analytics_paths', {
   primaryKey({ columns: [t.site, t.day, t.from, t.to] }),
   index('analytics_paths_day_idx').on(t.day)
 ])
+
+/**
+ * Page views per day by one thing about the view (AN5), `kind` saying which: `device` (`phone`, `tablet`, `desktop`),
+ * `country` (a two-letter code, looked up on the instance from the address, which is not kept), `language` (the page's
+ * language and the visitor's preferred one, `en>de`) and `not-found` (the path of a page the site doesn't have). Counts
+ * only: no hash, and the kinds are never joined to each other or to a visitor.
+ */
+export const analyticsBreakdowns = pgTable('analytics_breakdowns', {
+  site: text('site').notNull().default(''),
+  day: date('day').notNull(),
+  kind: text('kind').notNull(),
+  value: text('value').notNull(),
+  views: integer('views').notNull().default(0)
+}, t => [
+  primaryKey({ columns: [t.site, t.day, t.kind, t.value] }),
+  index('analytics_breakdowns_day_idx').on(t.day)
+])

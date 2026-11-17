@@ -65,6 +65,21 @@ test('counts the way from one page to the next', async ({ page }) => {
   await expect.poll(before).toBe(start + 1)
 })
 
+// AN5: a page the site doesn't have is counted as not found, by the path asked for; a view says its device class.
+test('counts a visit to a page that does not exist, and the device', async ({ page }) => {
+  const { api, admin } = JSON.parse(readFileSync(PREVIEW_FILE, 'utf8')) as { api: string, admin: { email: string, password: string } }
+  const missing = `/bestaat-niet-${Date.now()}`
+  const hit = page.waitForRequest(request => request.url().endsWith('/api/v1/user/analytics/hit'))
+  await page.goto(missing)
+  await hit
+
+  await signIn(page, admin.email, admin.password, { at: api })
+  await expect.poll(async () => {
+    const report = await (await page.request.get(`${api}/api/plugins/analytics/report?days=7`)).json() as { notFound: { path: string }[], devices: { device: string }[], pages: { path: string }[] }
+    return { notFound: report.notFound.some(row => row.path === missing), counted: report.pages.some(row => row.path === missing), desktop: report.devices.some(row => row.device === 'desktop') }
+  }).toEqual({ notFound: true, counted: false, desktop: true })
+})
+
 // AN2: a click on an element with `data-goal` (the Counted button and link starters, or any element the editor gives
 // the attribute) counts that goal on the page, by a beacon, also when the element is inside it.
 test('counts a goal when an element with data-goal is clicked', async ({ page }) => {

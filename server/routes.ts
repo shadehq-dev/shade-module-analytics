@@ -20,7 +20,7 @@ export const routes: PluginRoute[] = [
     handler: async (ctx, request) => {
       const parsed = AnalyticsHit.safeParse(request.body)
       if (parsed.success) {
-        await recordHit(ctx, parsed.data, { ip: request.ip, userAgent: request.headers['user-agent'] ?? null, origin: request.headers.origin ?? null })
+        await recordHit(ctx, parsed.data, { ip: request.ip, userAgent: request.headers['user-agent'] ?? null, origin: request.headers.origin ?? null, acceptLanguage: request.headers['accept-language'] ?? null })
       }
       return noContent()
     }

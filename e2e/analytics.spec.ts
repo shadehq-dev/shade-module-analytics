@@ -77,6 +77,23 @@ test('shows from which page of a site visitors went to which', async ({ page }) 
 })
 
 /*
+ * Devices, languages and countries (AN5): what a view says about itself, on their cards; the country data's credit.
+ */
+test('shows page views by device and language, and credits the country data', async ({ page }) => {
+  const sent = await page.request.post('/api/v1/user/analytics/hit', {
+    headers: { 'content-type': 'text/plain', 'user-agent': BROWSER, 'accept-language': 'de-DE,de;q=0.9' },
+    data: JSON.stringify({ path: '/', device: 'tablet', language: 'en-GB' })
+  })
+  expect(sent.status()).toBe(204)
+
+  await page.goto('/plugins/analytics/analytics')
+  await expect(page.getByTestId('analytics-devices').getByRole('listitem').filter({ hasText: 'Tablet' })).toBeVisible()
+  // Only the primary codes are kept: en-GB counts as English.
+  await expect(page.getByTestId('analytics-languages').getByRole('row').filter({ hasText: 'English' }).filter({ hasText: 'German' })).toBeVisible()
+  await expect(page.getByTestId('analytics-country-credit').getByRole('link', { name: 'IP Geolocation by DB-IP' })).toHaveAttribute('href', 'https://db-ip.com')
+})
+
+/*
  * Other sites (decision 0018): registered on the analytics screen, counted from their own address only.
  */
 test('counts the page views of another registered site', async ({ page }) => {
@@ -152,7 +169,7 @@ test('counts a goal the admin defined, and refuses one it did not', async ({ pag
 test('lists its retention periods with SHADE’s, the visitors’ fixed at one day', async ({ page }) => {
   await page.goto('/settings')
   await expect(page.getByRole('spinbutton', { name: 'Analytics: recognising a visitor' })).toBeDisabled()
-  await expect(page.getByRole('spinbutton', { name: 'Analytics: page views, referrers, campaigns, page paths and goals per day' })).toHaveValue('730')
+  await expect(page.getByRole('spinbutton', { name: 'Analytics: page views and what is counted with them per day' })).toHaveValue('730')
 })
 
 test('counts nothing while switched off, and its screen goes', async ({ page }) => {

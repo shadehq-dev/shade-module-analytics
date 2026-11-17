@@ -86,7 +86,7 @@
     "retention": {
       "visitors": "Statistieken: een bezoeker herkennen",
       "visitorsHelp": "Bezoekers worden maar één dag herkend; de dag erna is er niets meer dat bezoeken aan hen koppelt.",
-      "counts": "Statistieken: paginaweergaven, verwijzers, campagnes, paginapaden en doelen per dag",
+      "counts": "Statistieken: paginaweergaven en wat erbij geteld wordt per dag",
       "countsHelp": "Alleen tellingen, geen bezoekers. Gerekend vanaf de dag zelf."
     },
     "widgets": {
@@ -100,6 +100,24 @@
     "settings": {
       "askConsent": "Bezoekers eerst om toestemming vragen voor het tellen",
       "askConsentHelp": "Uit: SHADE telt zonder te vragen, omdat het niets op het apparaat van de bezoeker opslaat of uitleest. Aan: de toestemmingsbanner vraagt eerst om “Bezoekersstatistieken”, en wie dat niet toestaat wordt niet geteld. Vraag je eigen adviseur wat voor jou geldt."
+    },
+    "breakdowns": {
+      "devices": "Apparaten",
+      "device": {
+        "phone": "Telefoon",
+        "tablet": "Tablet",
+        "desktop": "Computer"
+      },
+      "countries": "Landen",
+      "countryCredit": "Landen uit de vrije gegevens van IP to Country Lite (CC BY 4.0):",
+      "noCountryData": "Deze versie van de plugin heeft geen landgegevens, dus landen worden niet geteld.",
+      "languages": "Talen",
+      "pageLanguage": "Pagina in",
+      "preferredLanguage": "Bezoeker kiest",
+      "notFound": "Niet gevonden pagina's",
+      "noNotFound": "Geen bezoeken aan pagina's die niet bestaan in deze periode.",
+      "unknown": "(onbekend)",
+      "empty": "Niets geteld in deze periode."
     }
   }
 }
