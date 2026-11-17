@@ -100,7 +100,7 @@ test('shows page views by device and language, and credits the country data', as
 test('gives an AI client its read-only tools over MCP', async ({ page }) => {
   const stamp = Date.now()
   const ai = await createTeamMember(page.request, { email: `stats-${stamp}@shade.test`, name: 'Statistiekbot', role: 'ai' })
-  const { raw } = await (await page.request.post('/api/tokens', { data: { name: `Stats ${stamp}`, kind: 'mcp', userId: ai.id } })).json() as { raw: string }
+  const { raw } = await (await page.request.post('/api/tokens', { data: { name: `Stats ${stamp}`, kind: 'mcp', teamMemberId: ai.id } })).json() as { raw: string }
   const mcp = (id: number, method: string, params: Record<string, unknown>) => page.request.post('/api/mcp', {
     headers: { authorization: `Bearer ${raw}`, accept: 'application/json, text/event-stream' },
     data: { jsonrpc: '2.0', id, method, params }

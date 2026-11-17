@@ -45,7 +45,7 @@ export default definePlugin({
   // the plugin on or off does.
   on: {
     'plugins.plugin.settings-changed': async (ctx, event) => {
-      const { plugin, changed } = event.data as { plugin: string, changed: string[] }
+      const { plugin, changed } = event.data
       if (plugin === 'analytics' && changed.includes('askConsent')) requestRebuild(ctx, 'Asking for consent changed')
     }
   },
