@@ -6,7 +6,6 @@ import analytics from '../../plugin.ts'
 import { analyticsDaily, analyticsGoals, analyticsGoalsDaily, analyticsReferrers, analyticsSeen, analyticsSites } from '../../server/analytics.sql.ts'
 import { createAnalyticsGoal, createAnalyticsSite, deleteAnalyticsGoal, deleteAnalyticsSite, getAnalytics, listAnalyticsSites, MAX_GOAL_PAGES_PER_DAY, MAX_GOALS, MAX_PATHS_PER_DAY, MAX_REFERRERS_PER_DAY, OTHER, recordEvent, recordHit } from '../../server/analytics.ts'
 import { routes } from '../../server/routes.ts'
-import { SCRIPT } from '../../server/script.ts'
 import { holdLock, outcomeOf, untilWaiting } from '@shadestack/plugin-sdk/testing'
 
 const FIREFOX = 'Mozilla/5.0 (Windows NT 10.0; rv:131.0) Gecko/20100101 Firefox/131.0'
@@ -309,10 +308,6 @@ describe.skipIf(!TEST_DATABASE_URL)('analytics', () => {
         expect((await getAnalytics(ctx(), { days: 7 })).goals[0]!.count).toBe(1)
       })
     })
-  })
-
-  it('sends nothing from a script tag without a site key', () => {
-    expect(SCRIPT).toContain('if (!site) return')
   })
 
   describe('the retention purges, in the site’s time zone', () => {

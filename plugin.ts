@@ -2,6 +2,7 @@ import { lt } from 'drizzle-orm'
 import { definePlugin, getPluginSettings, localParts, readSiteSettings, requestRebuild } from '@shadestack/plugin-sdk/server'
 import { analyticsDaily, analyticsGoals, analyticsGoalsDaily, analyticsReferrers, analyticsSeen, analyticsSites } from './server/analytics.sql.ts'
 import { routes } from './server/routes.ts'
+import { STARTERS } from './server/starters.ts'
 
 export * from './shared/analytics.ts'
 
@@ -51,6 +52,10 @@ export default definePlugin({
   },
 
   server: { routes },
+
+  // Counted button and Counted link for the website editor (SHADE decision 0009; batch AN2): links that count a goal
+  // through their `data-goal` attribute, which the head part sends. Only while the website plugin is installed and on.
+  contributes: { website: { starters: STARTERS } },
 
   admin: {
     locales: 'admin/locales',

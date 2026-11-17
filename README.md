@@ -26,6 +26,11 @@ repository keeps that folder's history; earlier history is in SHADE's repository
   as a page view (bots, other origins, paths the site lacks ignored). Only a count per site, day, goal and page is
   kept, with no hash: nothing about who. Per site and day at most 2,000 goal and page pairs; the rest counts on the
   goal's `(other)` page. Deleting a goal deletes its counts.
+- **Counting clicks** (batch AN2): the head part, and the script other sites include, send a goal when an element
+  with `data-goal="<name>"`, or one inside it, is clicked (a middle click too), with the page's path, as a beacon: it
+  is sent when the click leaves the page, needs no interactive part, and works on any element the editor gives the
+  attribute. The website editor gets two starter components for it, **Counted button** and **Counted link**: a link
+  whose goal is set per use (`goal`, required).
 - **The screen**: *Analytics* in the admin (`/plugins/analytics/analytics`): views, visitors per day (a chart, and the
   same as a table), the most visited pages and where visitors came from, and the Goals card (each goal's count, its
   top 10 pages and its days), over 7, 30 or 90 days. Reading needs `content.read`, adding or removing sites and goals
@@ -82,7 +87,8 @@ What [Analytics (plugin)](https://docs.shadehq.dev/guide/plugins/analytics) in t
     Consent (SHADE decision 0018 point 7): exempt, with the category `statistics` (gating its head part) applying
     while the setting `askConsent` (a toggle, off by default) is on, through `consent.askWhen`; the
     `onPluginSettings` hook asks for a rebuild when that setting changes, as the plugin itself (SHADE delivers the
-    hook on its worker, decision 0051), so `uses` lists `rebuild.request`.
+    hook on its worker, decision 0051), so `uses` lists `rebuild.request`. Its starters through
+    `contributes.website.starters` (`@shadestack/plugin-website` an optional peer, so it runs without it).
   - `shared/analytics.ts`: `AnalyticsHit` (`{ path, referrer?, site? }`), `AnalyticsEvent` (`{ goal, path, site? }`),
     `GoalName`, `AnalyticsQuery` (`days` 7/30/90, default 30; `site`), `CreateAnalyticsSiteInput`,
     `CreateAnalyticsGoalInput`, `AnalyticsReport` (with `goals`: each defined goal's count, counts per day and top 10
@@ -101,7 +107,10 @@ What [Analytics (plugin)](https://docs.shadehq.dev/guide/plugins/analytics) in t
   - `server/routes.ts`: `POST /hit`, `POST /event` and `GET /script.js` (public, at `/api/v1/user/analytics/…`; the
     script with `crossOrigin: true`), `GET /report`, `GET`/`POST /sites`, `DELETE /sites/:id`, `POST /goals`,
     `DELETE /goals/:name` (session, at `/api/plugins/analytics/…`). `server/script.ts`: the script other sites include.
-  - `site/Head.astro` and `site/index.ts`: the head part (`SiteHeadProps`), a beacon to the hit route, not in previews.
+  - `server/starters.ts`: `analytics-counted-button` and `analytics-counted-link`, an `a` with `href` and `data-goal`
+    bound to the `link` and `goal` properties.
+  - `site/Head.astro` and `site/index.ts`: the head part (`SiteHeadProps`), a beacon to the hit route, and one to the
+    event route for each click on a `data-goal` element; not in previews.
   - `admin/AnalyticsPage.vue` and `admin/locales/{en,nl,errors.nl}.json`.
 - In SHADE: nothing of it. Core dropped the tables it had (and the old `service_settings` row) when analytics left; the plugin's own
   migration creates them. `analytics` is among the plugin names
@@ -116,7 +125,7 @@ What [Analytics (plugin)](https://docs.shadehq.dev/guide/plugins/analytics) in t
   counts only from its origin, apart from the own site's counts, and is deleted with its counts, also those of a hit
   counted while it is deleted (a site id that is no UUID is NOT_FOUND); the own site's hits count only from its origin; a full day folds new paths and referrer hosts into
   `(other)`; the hit route answers 204 and stores nothing for a malformed or oversized body or no user agent; both
-  retention purges, in the site's time zone (goal counts included). The script tag without `data-site` sends nothing.
+  retention purges, in the site's time zone (goal counts included).
   Goals: defined by admins only, in the name's format, once, at most `MAX_GOALS`; counted per day and page, a name
   not defined refused, bots, other origins, the site's tools and paths it lacks ignored, nothing but the count kept;
   deleting a goal deletes its counts; another site's goals count only from its origin and go with the site; a full
@@ -124,6 +133,10 @@ What [Analytics (plugin)](https://docs.shadehq.dev/guide/plugins/analytics) in t
   (404), and is rate-limited like `/hit`.
 - `test/plugin.test.ts`: the manifest passes the loader's checks; its texts in English and Dutch; exempt, with the
   `statistics` category, its head gate, `askWhen` and the `askConsent` toggle.
+- `test/server/starters.test.ts`: each starter is a component the website editor takes (`checkComponent`), counting
+  through a bound `data-goal`. `test/server/script.test.ts`: the script other sites include, against a stand-in
+  browser: without `data-site` it sends nothing; a click on a `data-goal` element or inside one sends the goal with
+  the path and key, a middle click too, a right click not; with Do Not Track nothing is sent or listened to.
 - `test/server/analytics.test.ts` also: `askWhen` follows `askConsent`, and changing it asks for a rebuild.
 - `e2e/analytics.spec.ts` (SHADE's test instance with the plugin installed): a hit shown on the screen over 90 days
   with its referrer; a goal added on the Goals card, counted with its page and day, refused before it is defined and
@@ -131,7 +144,8 @@ What [Analytics (plugin)](https://docs.shadehq.dev/guide/plugins/analytics) in t
   elsewhere not; its retention periods on the Settings screen; switched off, the hit route and the screen are gone;
   other sites that fail to load show an error with a retry (not an empty list), and a refused copy says so.
 - `e2e/site/analytics.spec.ts` (SHADE's built site with the plugin on): the head part sends the beacon, sets no
-  cookies, and the page shows up in the report.
+  cookies, and the page shows up in the report; a click on a button inside a `data-goal` element counts that goal on
+  the page.
 
 ## Behaviour in detail
 

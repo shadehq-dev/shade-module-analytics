@@ -58,7 +58,9 @@ test('counts the page views of another registered site', async ({ page }) => {
   expect(script.headers()['cross-origin-resource-policy']).toBe('cross-origin')
   // Its declared cache: an hour (decision 0010 point 22).
   expect(script.headers()['cache-control']).toBe('public, max-age=3600')
-  expect(await script.text()).toContain('/api/v1/user/analytics/hit')
+  // It sends page views, and goals of clicked `data-goal` elements (AN2), to this instance's analytics routes.
+  expect(await script.text()).toContain("'/api/v1/user/analytics/' + route")
+  expect(await script.text()).toContain("beacon('hit'")
 
   const send = (from: string) => page.request.post('/api/v1/user/analytics/hit', {
     data: JSON.stringify({ path: '/products', site: key }),

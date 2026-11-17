@@ -8,13 +8,22 @@ const { userApiUrl, preview } = Astro.props
 ---
 {!preview && (
   <script is:inline data-api={userApiUrl}>
-    // Page views, counted by the site's own SHADE instance: no cookies, nothing stored about the visitor (decision 0018).
-    // Browsers that ask not to be tracked are not counted.
+    // Page views and goals, counted by the site's own SHADE instance: no cookies, nothing stored about the visitor
+    // (decision 0018). Browsers that ask not to be tracked are not counted.
     (() => {
       if (navigator.doNotTrack === '1' || navigator.globalPrivacyControl) return
       const api = document.currentScript?.dataset.api ?? ''
-      const body = JSON.stringify({ path: location.pathname, referrer: document.referrer || undefined })
-      navigator.sendBeacon?.(`${api}/api/v1/user/analytics/hit`, new Blob([body], { type: 'text/plain' }))
+      const send = (route, data) => navigator.sendBeacon?.(`${api}/api/v1/user/analytics/${route}`, new Blob([JSON.stringify(data)], { type: 'text/plain' }))
+      send('hit', { path: location.pathname, referrer: document.referrer || undefined })
+      // A click on an element with `data-goal`, or inside one, counts that goal on this page (AN2). A beacon, so it is
+      // sent when the click leaves the page too; a middle click (a new tab) counts as well.
+      const count = (event) => {
+        if (event.type === 'auxclick' && event.button !== 1) return
+        const goal = event.target instanceof Element ? event.target.closest('[data-goal]')?.getAttribute('data-goal') : null
+        if (goal) send('event', { goal, path: location.pathname })
+      }
+      addEventListener('click', count, true)
+      addEventListener('auxclick', count, true)
     })()
   </script>
 )}

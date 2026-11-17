@@ -30,3 +30,29 @@ test('counts a page view without cookies', async ({ page, context }) => {
     return report.pages.map(row => row.path)
   }).toContain('/nieuws')
 })
+
+// AN2: a click on an element with `data-goal` (the Counted button and link starters, or any element the editor gives
+// the attribute) counts that goal on the page, by a beacon, also when the element is inside it.
+test('counts a goal when an element with data-goal is clicked', async ({ page }) => {
+  const { api, admin } = JSON.parse(readFileSync(PREVIEW_FILE, 'utf8')) as { api: string, admin: { email: string, password: string } }
+  const goal = `clicked-${Date.now()}`
+  await signIn(page, admin.email, admin.password, { at: api })
+  expect((await page.request.post(`${api}/api/plugins/analytics/goals`, { data: { name: goal } })).ok()).toBe(true)
+
+  await page.goto('/nieuws')
+  await page.evaluate((name) => {
+    const counted = document.createElement('span')
+    counted.dataset.goal = name
+    counted.innerHTML = '<button type="button">Counted</button>'
+    document.body.append(counted)
+  }, goal)
+  const event = page.waitForRequest(request => request.url().endsWith('/api/v1/user/analytics/event'))
+  await page.getByRole('button', { name: 'Counted' }).click()
+  await event
+
+  await expect.poll(async () => {
+    const report = await (await page.request.get(`${api}/api/plugins/analytics/report?days=7`)).json() as { goals: { name: string, count: number, pages: { path: string }[] }[] }
+    const counted = report.goals.find(row => row.name === goal)
+    return counted && { count: counted.count, pages: counted.pages.map(row => row.path) }
+  }).toEqual({ count: 1, pages: ['/nieuws'] })
+})
