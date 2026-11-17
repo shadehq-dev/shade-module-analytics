@@ -77,6 +77,11 @@ export interface AnalyticsReport {
    */
   campaigns: { source: string, medium: string, campaign: string, views: number }[]
   /**
+   * Page views reached from another page of the same site (AN4), top 20 by views: from which page (`from`) to which
+   * (`to`); both `(other)` for those past the day's cap.
+   */
+  paths: { from: string, to: string, views: number }[]
+  /**
    * Every goal the admin defined, by name, zeros included: how often it was reached in the period, per day (aligned
    * with `daily`) and on which pages (top 10).
    */

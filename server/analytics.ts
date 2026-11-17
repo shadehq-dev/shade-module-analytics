@@ -3,7 +3,7 @@ import { and, asc, count, desc, eq, gte, lte, ne, sql } from 'drizzle-orm'
 import * as z from 'zod'
 import { addDays, assertCan, conflict, localParts, notFound, parseInput, isSitePath, readSiteSettings, recordAudit, type ServiceContext, teamMemberIdOf, validation } from '@shadestack/plugin-sdk/server'
 import { AnalyticsEvent, AnalyticsHit, AnalyticsQuery, CreateAnalyticsGoalInput, CreateAnalyticsSiteInput, type AnalyticsReport, type AnalyticsSite } from '../shared/analytics.ts'
-import { analyticsCampaigns, analyticsDaily, analyticsGoals, analyticsGoalsDaily, analyticsReferrers, analyticsSeen, analyticsSites } from './analytics.sql.ts'
+import { analyticsCampaigns, analyticsDaily, analyticsGoals, analyticsGoalsDaily, analyticsPaths, analyticsReferrers, analyticsSeen, analyticsSites } from './analytics.sql.ts'
 
 /*
  * Site analytics (decision 0018). The site's head part reports a page view (`recordHit`, public); editors read the
@@ -27,6 +27,8 @@ export const MAX_PATHS_PER_DAY = 2000
 export const MAX_REFERRERS_PER_DAY = 500
 /** Distinct campaigns (source, medium and campaign together) one site stores per day (AN3), like referrer hosts. */
 export const MAX_CAMPAIGNS_PER_DAY = 500
+/** Distinct page pairs (from one page to another) one site stores per day (AN4), like paths. */
+export const MAX_PAGE_PAIRS_PER_DAY = 2000
 /** The longest campaign parameter kept; longer ones are cut. */
 export const MAX_CAMPAIGN_LENGTH = 100
 /** Distinct goal and page pairs one site stores per day (AN1); a new pair past it counts on the goal's `(other)` page. */
@@ -65,22 +67,48 @@ export function campaignOf(utm: AnalyticsHit['utm']): { source: string, medium: 
  *   site's origin (`origin`, the browser's `Origin` header).
  */
 async function sourceOf(ctx: ServiceContext, sent: { path: string, site?: string | undefined }, origin: string | null | undefined) {
-  const path = sent.path.split(/[?#]/)[0]!.replace(/\/+$/, '') || '/'
-  if (!path.startsWith('/')) return null
   const settings = await readSiteSettings(ctx.db)
   if (sent.site) {
     const [registered] = await ctx.db.select().from(analyticsSites).where(eq(analyticsSites.key, sent.site))
     if (!registered || !origin || origin !== registered.origin) return null
-    return { site: registered.id, path, ownHost: new URL(registered.origin).hostname.toLowerCase(), settings }
+    const path = await countedPath(ctx, sent.path, false)
+    return path ? { site: registered.id, path, ownHost: new URL(registered.origin).hostname.toLowerCase(), settings } : null
   }
-  if (/^\/(preview|account|pagefind|_astro|_server-islands)(\/|$)/.test(path)) return null
-  // Only addresses the site has (its published pages and item pages, `public_paths`): scripted hits cannot add
-  // made-up paths. Until the first publish fills that list, every path counts.
-  if (!(await isSitePath(ctx.db, path))) return null
+  const path = await countedPath(ctx, sent.path, true)
+  if (!path) return null
   // Beacons from the site carry its origin; a request without an Origin header is not refused (not a browser).
   const siteUrl = new URL(settings.siteUrl)
   if (origin && origin !== siteUrl.origin) return null
   return { site: '', path, ownHost: siteUrl.hostname.toLowerCase(), settings }
+}
+
+/**
+ * A path as it counts (cut at `?` or `#`, no trailing slash), or null where it does not. For SHADE's own site (`own`)
+ * not the site's tools, and only addresses the site has (its published pages and item pages, `public_paths`), so
+ * scripted hits cannot add made-up paths; until the first publish fills that list, every path counts.
+ */
+async function countedPath(ctx: ServiceContext, sent: string, own: boolean): Promise<string | null> {
+  const path = sent.split(/[?#]/)[0]!.replace(/\/+$/, '') || '/'
+  if (!path.startsWith('/')) return null
+  if (!own) return path
+  if (/^\/(preview|account|pagefind|_astro|_server-islands)(\/|$)/.test(path)) return null
+  return await isSitePath(ctx.db, path) ? path : null
+}
+
+/**
+ * The page of the same site a view came from (AN4), by its own referrer: a path that counts, other than the page
+ * itself (a reload or a link within the page says nothing about the way through the site). Null otherwise.
+ */
+async function previousPage(ctx: ServiceContext, referrer: string | undefined, ownHost: string, path: string, own: boolean): Promise<string | null> {
+  let url: URL
+  try {
+    url = new URL(referrer ?? '')
+  } catch {
+    return null
+  }
+  if (url.hostname.toLowerCase() !== ownHost) return null
+  const from = await countedPath(ctx, url.pathname, own)
+  return from && from !== path ? from : null
 }
 
 /**
@@ -104,6 +132,7 @@ export async function recordHit(ctx: ServiceContext, input: z.input<typeof Analy
     // Not a URL: no referrer.
   }
   const campaign = campaignOf(hit.utm)
+  const from = referrer ? null : await previousPage(ctx, hit.referrer, ownHost, path, !site)
 
   await ctx.db.transaction(async (tx) => {
     // A site deleted since it was read above leaves no counts behind (N2): its row is held (`key share`) until the hit
@@ -135,6 +164,16 @@ export async function recordHit(ctx: ServiceContext, input: z.input<typeof Analy
       const host = same || hosts < MAX_REFERRERS_PER_DAY ? referrer : OTHER
       await tx.insert(analyticsReferrers).values({ site, day, host, views: 1 })
         .onConflictDoUpdate({ target: [analyticsReferrers.site, analyticsReferrers.day, analyticsReferrers.host], set: { views: sql`${analyticsReferrers.views} + 1` } })
+    }
+    if (from) {
+      // A new pair over the day's cap counts as `(other)` to `(other)`, so the pairs' total still adds up.
+      const [{ pairs, same }] = await tx.select({
+        pairs: sql<number>`count(*)::int`,
+        same: sql<number>`(count(*) filter (where ${analyticsPaths.from} = ${from} and ${analyticsPaths.to} = ${counted}))::int`
+      }).from(analyticsPaths).where(and(eq(analyticsPaths.site, site), eq(analyticsPaths.day, day), ne(analyticsPaths.from, OTHER))) as [{ pairs: number, same: number }]
+      const pair = same || pairs < MAX_PAGE_PAIRS_PER_DAY ? { from, to: counted } : { from: OTHER, to: OTHER }
+      await tx.insert(analyticsPaths).values({ site, day, ...pair, views: 1 })
+        .onConflictDoUpdate({ target: [analyticsPaths.site, analyticsPaths.day, analyticsPaths.from, analyticsPaths.to], set: { views: sql`${analyticsPaths.views} + 1` } })
     }
     if (campaign) {
       // A new campaign over the day's cap counts as `(other)`, as referrer hosts do.
@@ -216,7 +255,7 @@ export async function getAnalytics(ctx: ServiceContext, query: z.input<typeof An
     rank: sql<number>`row_number() over (partition by ${analyticsGoalsDaily.goal} order by sum(${analyticsGoalsDaily.count}) desc, ${analyticsGoalsDaily.path})`.as('rank')
   }).from(analyticsGoalsDaily).where(inGoalPeriod).groupBy(analyticsGoalsDaily.goal, analyticsGoalsDaily.path).as('ranked')
 
-  const [totals, pages, referrers, campaigns, goals, goalDays, goalPages] = await Promise.all([
+  const [totals, pages, referrers, campaigns, paths, goals, goalDays, goalPages] = await Promise.all([
     ctx.db.select({ day: analyticsDaily.day, views: analyticsDaily.views, visitors: analyticsDaily.visitors })
       .from(analyticsDaily).where(and(inPeriod, eq(analyticsDaily.path, ''))),
     ctx.db.select({
@@ -236,6 +275,10 @@ export async function getAnalytics(ctx: ServiceContext, query: z.input<typeof An
     }).from(analyticsCampaigns).where(and(eq(analyticsCampaigns.site, site), gte(analyticsCampaigns.day, from)))
       .groupBy(analyticsCampaigns.source, analyticsCampaigns.medium, analyticsCampaigns.campaign)
       .orderBy(desc(sql`sum(${analyticsCampaigns.views})`), asc(analyticsCampaigns.source), asc(analyticsCampaigns.medium), asc(analyticsCampaigns.campaign)).limit(20),
+    ctx.db.select({ from: analyticsPaths.from, to: analyticsPaths.to, views: sql<number>`sum(${analyticsPaths.views})::int` })
+      .from(analyticsPaths).where(and(eq(analyticsPaths.site, site), gte(analyticsPaths.day, from)))
+      .groupBy(analyticsPaths.from, analyticsPaths.to)
+      .orderBy(desc(sql`sum(${analyticsPaths.views})`), asc(analyticsPaths.from), asc(analyticsPaths.to)).limit(20),
     ctx.db.select({ name: analyticsGoals.name }).from(analyticsGoals).orderBy(asc(analyticsGoals.name)),
     ctx.db.select({ goal: analyticsGoalsDaily.goal, day: analyticsGoalsDaily.day, count: sql<number>`sum(${analyticsGoalsDaily.count})::int` })
       .from(analyticsGoalsDaily).where(inGoalPeriod).groupBy(analyticsGoalsDaily.goal, analyticsGoalsDaily.day),
@@ -257,6 +300,7 @@ export async function getAnalytics(ctx: ServiceContext, query: z.input<typeof An
     pages,
     referrers,
     campaigns,
+    paths,
     // A deleted goal's counts go with it, so the defined goals are all there is.
     goals: goals.map(({ name }) => {
       const perDay = new Map(goalDays.filter(row => row.goal === name).map(row => [row.day, row.count]))
@@ -320,7 +364,7 @@ export async function deleteAnalyticsSite(ctx: ServiceContext, id: string): Prom
   await ctx.db.transaction(async (tx) => {
     const [deleted] = await tx.delete(analyticsSites).where(eq(analyticsSites.id, id)).returning()
     if (!deleted) throw notFound('Site not found')
-    for (const table of [analyticsDaily, analyticsSeen, analyticsReferrers, analyticsCampaigns, analyticsGoalsDaily]) await tx.delete(table).where(eq(table.site, id))
+    for (const table of [analyticsDaily, analyticsSeen, analyticsReferrers, analyticsCampaigns, analyticsPaths, analyticsGoalsDaily]) await tx.delete(table).where(eq(table.site, id))
     await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'analytics_site', targetId: id, summary: `Stopped counting page views of ${deleted.name} and deleted its counts` })
   })
 }

@@ -46,6 +46,25 @@ test('counts the campaign a visitor arrived with', async ({ page }) => {
   }).toEqual({ source: 'newsletter', medium: 'email', campaign, views: 1 })
 })
 
+// AN4: a page reached by a link from another page of the site counts as a pair, from the view's own referrer.
+test('counts the way from one page to the next', async ({ page }) => {
+  const { api, admin } = JSON.parse(readFileSync(PREVIEW_FILE, 'utf8')) as { api: string, admin: { email: string, password: string } }
+  await signIn(page, admin.email, admin.password, { at: api })
+  const before = async () => {
+    const report = await (await page.request.get(`${api}/api/plugins/analytics/report?days=7`)).json() as { paths: { from: string, to: string, views: number }[] }
+    return report.paths.find(row => row.from === '/' && row.to === '/nieuws')?.views ?? 0
+  }
+  const start = await before()
+
+  await page.goto('/')
+  const hit = page.waitForRequest(request => request.url().endsWith('/api/v1/user/analytics/hit'))
+  // A navigation the page makes itself, so the next page's referrer is this one.
+  await page.evaluate(() => { location.href = '/nieuws' })
+  await page.waitForURL(/\/nieuws$/)
+  await hit
+  await expect.poll(before).toBe(start + 1)
+})
+
 // AN2: a click on an element with `data-goal` (the Counted button and link starters, or any element the editor gives
 // the attribute) counts that goal on the page, by a beacon, also when the element is inside it.
 test('counts a goal when an element with data-goal is clicked', async ({ page }) => {

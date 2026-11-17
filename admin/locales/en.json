@@ -26,6 +26,13 @@
     "empty": "No page views counted in this period.",
     "referrers": "Came from",
     "noReferrers": "No other sites linked here in this period.",
+    "paths": {
+      "title": "From page to page",
+      "intro": "Which page visitors opened next, from the page that linked to it on this site.",
+      "from": "From",
+      "to": "To",
+      "empty": "No visits from one page to another in this period."
+    },
     "campaigns": {
       "title": "Campaigns",
       "empty": "No page views with campaign parameters (utm_source, utm_medium, utm_campaign) in this period.",
@@ -79,7 +86,7 @@
     "retention": {
       "visitors": "Analytics: recognising a visitor",
       "visitorsHelp": "Visitors are recognised for one day only; the next day nothing is left that links visits to them.",
-      "counts": "Analytics: page views, referrers, campaigns and goals per day",
+      "counts": "Analytics: page views, referrers, campaigns, page paths and goals per day",
       "countsHelp": "Counts only, no visitors. Counted from the day itself."
     },
     "widgets": {

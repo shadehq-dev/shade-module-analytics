@@ -3,8 +3,8 @@ import { and, eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { runQueuedJobs, tables, testInstance, TEST_DATABASE_URL, updatePluginSettings, type TestInstance } from '@shadestack/plugin-sdk/testing'
 import analytics from '../../plugin.ts'
-import { analyticsCampaigns, analyticsDaily, analyticsGoals, analyticsGoalsDaily, analyticsReferrers, analyticsSeen, analyticsSites } from '../../server/analytics.sql.ts'
-import { campaignOf, createAnalyticsGoal, createAnalyticsSite, deleteAnalyticsGoal, deleteAnalyticsSite, getAnalytics, listAnalyticsSites, MAX_CAMPAIGNS_PER_DAY, MAX_GOAL_PAGES_PER_DAY, MAX_GOALS, MAX_PATHS_PER_DAY, MAX_REFERRERS_PER_DAY, OTHER, recordEvent, recordHit } from '../../server/analytics.ts'
+import { analyticsCampaigns, analyticsDaily, analyticsGoals, analyticsGoalsDaily, analyticsPaths, analyticsReferrers, analyticsSeen, analyticsSites } from '../../server/analytics.sql.ts'
+import { campaignOf, createAnalyticsGoal, createAnalyticsSite, deleteAnalyticsGoal, deleteAnalyticsSite, getAnalytics, listAnalyticsSites, MAX_CAMPAIGNS_PER_DAY, MAX_GOAL_PAGES_PER_DAY, MAX_GOALS, MAX_PAGE_PAIRS_PER_DAY, MAX_PATHS_PER_DAY, MAX_REFERRERS_PER_DAY, OTHER, recordEvent, recordHit } from '../../server/analytics.ts'
 import { routes } from '../../server/routes.ts'
 import { holdLock, outcomeOf, untilWaiting } from '@shadestack/plugin-sdk/testing'
 
@@ -24,6 +24,7 @@ describe.skipIf(!TEST_DATABASE_URL)('analytics', () => {
     await test.db.delete(analyticsSeen)
     await test.db.delete(analyticsReferrers)
     await test.db.delete(analyticsCampaigns)
+    await test.db.delete(analyticsPaths)
     await test.db.delete(analyticsGoalsDaily)
     await test.db.delete(analyticsGoals)
     await test.db.delete(tables.publicPaths)
@@ -136,11 +137,11 @@ describe.skipIf(!TEST_DATABASE_URL)('analytics', () => {
     const release = await holdLock(test.db, sql`lock table audit_log in exclusive mode`)
     const deleting = deleteAnalyticsSite(ctx(), shop.id)
     await untilWaiting(test.db, 1, deleting)
-    const counting = recordHit(ctx(null), { path: '/cart', site: shop.key, utm: { source: 'newsletter' } }, { ip: '203.0.113.1', userAgent: FIREFOX, origin: 'https://shop.example.org' }, day1)
+    const counting = recordHit(ctx(null), { path: '/cart', site: shop.key, referrer: 'https://shop.example.org/products', utm: { source: 'newsletter' } }, { ip: '203.0.113.1', userAgent: FIREFOX, origin: 'https://shop.example.org' }, day1)
     await untilWaiting(test.db, 2, counting)
     await release()
     expect(await Promise.all([outcomeOf(deleting), outcomeOf(counting)])).toEqual(['ok', 'ok'])
-    for (const table of [analyticsDaily, analyticsSeen, analyticsReferrers, analyticsCampaigns]) expect(await test.db.select().from(table).where(eq(table.site, shop.id))).toEqual([])
+    for (const table of [analyticsDaily, analyticsSeen, analyticsReferrers, analyticsCampaigns, analyticsPaths]) expect(await test.db.select().from(table).where(eq(table.site, shop.id))).toEqual([])
   })
 
   it('keeps the distinct paths and referrers of a day bounded, folding the rest into one row', async () => {
@@ -222,6 +223,58 @@ describe.skipIf(!TEST_DATABASE_URL)('analytics', () => {
       expect(rows).toHaveLength(MAX_CAMPAIGNS_PER_DAY + 1)
       expect(rows.find(row => row.source === OTHER)).toMatchObject({ medium: '', campaign: '', views: 2 })
       expect(rows.find(row => row.source === 's0')).toMatchObject({ views: 2 })
+    })
+  })
+
+  describe('page paths (AN4)', () => {
+    const from = (path: string, referrer: string | undefined, site?: { key: string, origin: string }) =>
+      recordHit(ctx(null), { path, ...(referrer ? { referrer } : {}), ...(site ? { site: site.key } : {}) }, { ip: '203.0.113.1', userAgent: FIREFOX, origin: site?.origin ?? null }, day1)
+
+    it('count a page reached from another page of the site, by the view’s own referrer, apart from visitors', async () => {
+      await from('/contact', 'https://example.org/vergelijking/wordpress/?tab=2#prijs')
+      await from('/contact/', 'https://example.org/vergelijking/wordpress')
+      await from('/developers', 'https://example.org/')
+      // Not a pair: from another site (a referrer), without a referrer, a reload of the same page.
+      await from('/contact', 'https://news.ycombinator.com/item?id=1')
+      await from('/contact', undefined)
+      await from('/contact', 'https://example.org/contact?x=1')
+      const report = await getAnalytics(ctx('editor'), { days: 7 }, day1)
+      expect(report.paths).toEqual([
+        { from: '/vergelijking/wordpress', to: '/contact', views: 2 },
+        { from: '/', to: '/developers', views: 1 }
+      ])
+      expect(report.totals.views).toBe(6)
+      // Only the count: no hash, no address, no browser.
+      expect(Object.keys((await test.db.select().from(analyticsPaths))[0]!).sort()).toEqual(['day', 'from', 'site', 'to', 'views'])
+    })
+
+    it('count only from pages that count themselves: not the site’s tools, nor addresses it lacks once it knows them', async () => {
+      await test.db.insert(tables.publicPaths).values([{ key: 'home:nl', path: '/' }, { key: 'contact:nl', path: '/contact' }])
+      await from('/contact', 'https://example.org/account/sign-in')
+      await from('/contact', 'https://example.org/made-up')
+      await from('/contact', 'https://example.org/')
+      expect((await getAnalytics(ctx(), { days: 7 }, day1)).paths).toEqual([{ from: '/', to: '/contact', views: 1 }])
+    })
+
+    it('are kept per site, from its own host only, and go with a deleted site', async () => {
+      const shop = await createAnalyticsSite(ctx(), { name: 'Shop', address: 'https://shop.example.org' })
+      await from('/cart', 'https://shop.example.org/products/lamp', shop)
+      await from('/cart', 'https://example.org/products/lamp', shop)
+      expect((await getAnalytics(ctx(), { days: 7, site: shop.id }, day1)).paths).toEqual([{ from: '/products/lamp', to: '/cart', views: 1 }])
+      expect((await getAnalytics(ctx(), { days: 7 }, day1)).paths).toEqual([])
+      await deleteAnalyticsSite(ctx(), shop.id)
+      expect(await test.db.select().from(analyticsPaths)).toEqual([])
+    })
+
+    it('keep a day’s pairs bounded, folding new ones into (other) to (other)', async () => {
+      await test.db.insert(analyticsPaths).values(Array.from({ length: MAX_PAGE_PAIRS_PER_DAY }, (_, index) => ({ day: '2026-10-12', from: `/p${index}`, to: '/', views: 1 })))
+      await from('/forged-1', 'https://example.org/forged-0')
+      await from('/forged-2', 'https://example.org/forged-0')
+      await from('/', 'https://example.org/p0')
+      const rows = await test.db.select().from(analyticsPaths)
+      expect(rows).toHaveLength(MAX_PAGE_PAIRS_PER_DAY + 1)
+      expect(rows.find(row => row.from === OTHER)).toMatchObject({ to: OTHER, views: 2 })
+      expect(rows.find(row => row.from === '/p0')).toMatchObject({ views: 2 })
     })
   })
 
@@ -382,7 +435,9 @@ describe.skipIf(!TEST_DATABASE_URL)('analytics', () => {
       await test.db.insert(analyticsReferrers).values([{ day: '2026-10-13', host: 'a.example', views: 1 }, { day: '2026-10-14', host: 'a.example', views: 1 }])
       await test.db.insert(analyticsGoalsDaily).values([{ day: '2026-10-13', goal: 'g', path: '/', count: 1 }, { day: '2026-10-14', goal: 'g', path: '/', count: 1 }])
       await test.db.insert(analyticsCampaigns).values([{ day: '2026-10-13', source: 's', medium: '', campaign: '', views: 1 }, { day: '2026-10-14', source: 's', medium: '', campaign: '', views: 1 }])
-      expect(await purge('counts')).toBe(4)
+      await test.db.insert(analyticsPaths).values([{ day: '2026-10-13', from: '/a', to: '/b', views: 1 }, { day: '2026-10-14', from: '/a', to: '/b', views: 1 }])
+      expect(await purge('counts')).toBe(5)
+      expect((await test.db.select().from(analyticsPaths)).map(row => row.day)).toEqual(['2026-10-14'])
       expect((await test.db.select().from(analyticsCampaigns)).map(row => row.day)).toEqual(['2026-10-14'])
       expect((await test.db.select().from(analyticsDaily)).map(row => row.day)).toEqual(['2026-10-14'])
       expect((await test.db.select().from(analyticsReferrers)).map(row => row.day)).toEqual(['2026-10-14'])

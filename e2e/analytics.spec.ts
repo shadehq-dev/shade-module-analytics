@@ -55,6 +55,28 @@ test('shows the campaigns page views arrived with', async ({ page }) => {
 })
 
 /*
+ * Page paths (AN4): a view reached from another page of the same site, on the From page to page card. Counted for a
+ * registered site, whose address the test chooses.
+ */
+test('shows from which page of a site visitors went to which', async ({ page }) => {
+  const stamp = Date.now()
+  const origin = `https://docs-${stamp}.example.test`
+  const site = await (await page.request.post('/api/plugins/analytics/sites', { data: { name: `Docs ${stamp}`, address: origin } })).json() as { id: string, key: string }
+  const sent = await page.request.post('/api/v1/user/analytics/hit', {
+    headers: { 'content-type': 'text/plain', 'user-agent': BROWSER, 'origin': origin },
+    data: JSON.stringify({ path: '/contact', referrer: `${origin}/compare/wordpress`, site: site.key })
+  })
+  expect(sent.status()).toBe(204)
+
+  await page.goto('/plugins/analytics/analytics')
+  await page.getByRole('combobox', { name: 'Site' }).click()
+  await page.getByRole('option', { name: `Docs ${stamp}` }).click()
+  const row = page.getByTestId('analytics-paths').getByRole('row').filter({ hasText: '/compare/wordpress' })
+  await expect(row.getByRole('cell')).toHaveText(['/compare/wordpress', '/contact', '1'])
+  expect((await page.request.delete(`/api/plugins/analytics/sites/${site.id}`)).ok()).toBe(true)
+})
+
+/*
  * Other sites (decision 0018): registered on the analytics screen, counted from their own address only.
  */
 test('counts the page views of another registered site', async ({ page }) => {
@@ -130,7 +152,7 @@ test('counts a goal the admin defined, and refuses one it did not', async ({ pag
 test('lists its retention periods with SHADE’s, the visitors’ fixed at one day', async ({ page }) => {
   await page.goto('/settings')
   await expect(page.getByRole('spinbutton', { name: 'Analytics: recognising a visitor' })).toBeDisabled()
-  await expect(page.getByRole('spinbutton', { name: 'Analytics: page views, referrers, campaigns and goals per day' })).toHaveValue('730')
+  await expect(page.getByRole('spinbutton', { name: 'Analytics: page views, referrers, campaigns, page paths and goals per day' })).toHaveValue('730')
 })
 
 test('counts nothing while switched off, and its screen goes', async ({ page }) => {

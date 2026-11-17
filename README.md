@@ -22,6 +22,11 @@ repository keeps that folder's history; earlier history is in SHADE's repository
   with `@` in it is dropped (it may be an email address). Views are counted per site, day, source, medium and
   campaign (`''` for a missing one), at most 500 campaigns per site and day, the rest under source `(other)`. No hash
   and no visitors: a campaign is never joined to the day's visitor code.
+- **Page paths** (batch AN4): a view whose own referrer is another page of the same site (its host, a path that
+  counts, not the page itself) counts the pair "from that page to this one", per site and day. At most 2,000 pairs
+  per site and day, the rest under `(other)` to `(other)`. No hash and no visitors: pairs are never chained into a
+  visitor's way through the site. In a single-page app, the other sites' script sends the previous address as the
+  next view's referrer.
 - **Other sites**: registered on the Analytics screen with their address, they get a script tag
   (`GET /api/v1/user/analytics/script.js`, loadable from other origins); only views sent from that address count.
 - **Goals**: names an admin defines on the screen (at most 50; lower case letters, digits and dashes, such as
@@ -109,7 +114,9 @@ What [Analytics (plugin)](https://docs.shadehq.dev/guide/plugins/analytics) in t
     site + day + host, index on day), `analytics_goals` (key name), `analytics_goals_daily` (key site + day + goal +
     path, index on day). Migrations `migrations/0000_analytics.sql` and `0001_goals.sql`, tracked in
     `__drizzle_migrations_analytics`; `analytics_campaigns` (key site + day + source + medium + campaign, index on
-    day) in `0002_campaigns.sql`. `campaignOf` in `server/analytics.ts` cleans a hit's `utm`.
+    day) in `0002_campaigns.sql`; `analytics_paths` (columns `from_path`, `to_path`; key site + day + from + to, index
+    on day) in `0003_paths.sql`. `campaignOf` in `server/analytics.ts` cleans a hit's `utm`; `countedPath` says how a
+    path counts (hits and the page a view came from), `previousPage` reads the latter from the referrer.
   - `server/routes.ts`: `POST /hit`, `POST /event` and `GET /script.js` (public, at `/api/v1/user/analytics/…`; the
     script with `crossOrigin: true`), `GET /report`, `GET`/`POST /sites`, `DELETE /sites/:id`, `POST /goals`,
     `DELETE /goals/:name` (session, at `/api/plugins/analytics/…`). `server/script.ts`: the script other sites include.
@@ -138,7 +145,10 @@ What [Analytics (plugin)](https://docs.shadehq.dev/guide/plugins/analytics) in t
   day folds new pages into the goal's `(other)`; the event route refuses a malformed body (400) and an unknown goal
   (404), and is rate-limited like `/hit`. Campaigns (AN3): `campaignOf` trims, lowers, cuts and drops values with
   `@`; views with them count per day apart from visitors, not for bots or the site's tools, per site and gone with a
-  deleted site; a full day folds new campaigns into `(other)`; the counts purge covers them.
+  deleted site; a full day folds new campaigns into `(other)`; the counts purge covers them. Page paths (AN4): a pair
+  from the view's own referrer on the site's host, normalised, not for other hosts, no referrer or the same page;
+  only from pages that count; per site, gone with a deleted site; a full day folds new pairs into `(other)`. The
+  other sites' script sends the previous address as a single-page app's referrer.
 - `test/plugin.test.ts`: the manifest passes the loader's checks; its texts in English and Dutch; exempt, with the
   `statistics` category, its head gate, `askWhen` and the `askConsent` toggle.
 - `test/server/starters.test.ts`: each starter is a component the website editor takes (`checkComponent`), counting

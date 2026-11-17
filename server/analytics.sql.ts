@@ -92,3 +92,18 @@ export const analyticsCampaigns = pgTable('analytics_campaigns', {
   primaryKey({ columns: [t.site, t.day, t.source, t.medium, t.campaign] }),
   index('analytics_campaigns_day_idx').on(t.day)
 ])
+
+/**
+ * Views per day of a page reached from another page of the same site (AN4): `from` is the path in the view's own
+ * referrer, `to` the page viewed. Counts only: no hash, so a pair is never joined to a visitor or to another pair.
+ */
+export const analyticsPaths = pgTable('analytics_paths', {
+  site: text('site').notNull().default(''),
+  day: date('day').notNull(),
+  from: text('from_path').notNull(),
+  to: text('to_path').notNull(),
+  views: integer('views').notNull().default(0)
+}, t => [
+  primaryKey({ columns: [t.site, t.day, t.from, t.to] }),
+  index('analytics_paths_day_idx').on(t.day)
+])

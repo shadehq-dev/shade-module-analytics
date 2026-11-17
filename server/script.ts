@@ -14,11 +14,13 @@ export const SCRIPT = `(() => {
     const body = JSON.stringify(Object.assign(data, { site }))
     navigator.sendBeacon && navigator.sendBeacon(api + '/api/v1/user/analytics/' + route, new Blob([body], { type: 'text/plain' }))
   }
+  // The page before: the one that linked here, then, in a single-page app, the previous address (page paths, AN4).
+  let referrer = document.referrer
   // With the address's campaign parameters, when it has them (AN3); nothing else of the query is sent.
   const send = () => {
     const query = new URLSearchParams(location.search)
     const utm = { source: query.get('utm_source') || undefined, medium: query.get('utm_medium') || undefined, campaign: query.get('utm_campaign') || undefined }
-    beacon('hit', { path: location.pathname, referrer: document.referrer || undefined, utm: utm.source || utm.medium || utm.campaign ? utm : undefined })
+    beacon('hit', { path: location.pathname, referrer: referrer || undefined, utm: utm.source || utm.medium || utm.campaign ? utm : undefined })
   }
   send()
   // A click on an element with \`data-goal\`, or inside one, counts that goal on this page; a middle click too.
@@ -31,7 +33,7 @@ export const SCRIPT = `(() => {
   addEventListener('auxclick', count, true)
   // Sites that change pages without loading them (single-page apps) count each new address too.
   let last = location.pathname
-  const check = () => { if (location.pathname !== last) { last = location.pathname; send() } }
+  const check = () => { if (location.pathname !== last) { referrer = location.origin + last; last = location.pathname; send() } }
   for (const name of ['pushState', 'replaceState']) {
     const original = history[name]
     history[name] = function (...args) { const result = original.apply(this, args); check(); return result }

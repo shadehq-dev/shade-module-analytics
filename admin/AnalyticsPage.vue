@@ -271,6 +271,49 @@ const periods = computed(() => [7, 30, 90].map(value => ({ label: t('analytics.d
           </div>
         </div>
 
+        <!-- Page paths (AN4): views reached from another page of the same site, by each view's own referrer. -->
+        <section class="flex flex-col gap-2">
+          <h2 class="font-semibold text-highlighted">
+            {{ t('analytics.paths.title') }}
+          </h2>
+          <p class="text-sm text-muted">
+            {{ t('analytics.paths.intro') }}
+          </p>
+          <div v-if="report.paths.length" class="overflow-x-auto">
+            <table class="w-full table-fixed text-sm" data-testid="analytics-paths">
+              <thead class="text-left text-muted">
+                <tr>
+                  <th class="py-1 font-normal">
+                    {{ t('analytics.paths.from') }}
+                  </th>
+                  <th class="py-1 font-normal">
+                    {{ t('analytics.paths.to') }}
+                  </th>
+                  <th class="w-24 py-1 text-right font-normal">
+                    {{ t('analytics.viewsShort') }}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="row in report.paths" :key="`${row.from}|${row.to}`" class="border-t border-default">
+                  <td class="truncate py-1 font-mono" :title="row.from">
+                    {{ row.from }}
+                  </td>
+                  <td class="truncate py-1 font-mono" :title="row.to">
+                    {{ row.to }}
+                  </td>
+                  <td class="py-1 text-right">
+                    {{ number(row.views) }}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p v-else class="text-sm text-muted">
+            {{ t('analytics.paths.empty') }}
+          </p>
+        </section>
+
         <!-- Goals (AN1): what visitors did on a page, by a name defined here; the site sends it. -->
         <UPageCard
           :title="t('analytics.goals.title')"
