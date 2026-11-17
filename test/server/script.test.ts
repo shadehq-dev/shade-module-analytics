@@ -19,7 +19,7 @@ class FakeElement {
   }
 }
 
-function run(options: { doNotTrack?: string, site?: string } = {}) {
+function run(options: { doNotTrack?: string, site?: string, search?: string } = {}) {
   const sent: { url: string, body: Record<string, unknown> }[] = []
   const listeners: Record<string, (event: unknown) => void> = {}
   const pending: Promise<void>[] = []
@@ -29,7 +29,7 @@ function run(options: { doNotTrack?: string, site?: string } = {}) {
     sendBeacon: (url: string, blob: Blob) => { pending.push(blob.text().then(text => { sent.push({ url, body: JSON.parse(text) }) })); return true }
   }
   const document = { currentScript: { dataset: { site: options.site ?? 'site_abc' }, src: 'https://admin.example.org/api/v1/user/analytics/script.js' }, referrer: '' }
-  const location = { pathname: '/pricing' }
+  const location = { pathname: '/pricing', search: options.search ?? '' }
   const history = { pushState() {}, replaceState() {} }
   const addEventListener = (name: string, listener: (event: unknown) => void) => { listeners[name] = listener }
   new Function('navigator', 'document', 'location', 'history', 'addEventListener', 'Element', SCRIPT)(navigator, document, location, history, addEventListener, FakeElement)
@@ -55,6 +55,11 @@ describe('the script other sites include', () => {
       { url: 'https://admin.example.org/api/v1/user/analytics/event', body: { goal: 'github', path: '/pricing', site: 'site_abc' } },
       { url: 'https://admin.example.org/api/v1/user/analytics/event', body: { goal: 'github', path: '/pricing', site: 'site_abc' } }
     ])
+  })
+
+  it('sends the address’s campaign parameters with the page view, and nothing else of its query (AN3)', async () => {
+    const { settled } = run({ search: '?utm_source=newsletter&utm_campaign=launch&email=jan%40example.org&utm_content=x' })
+    expect((await settled())[0]!.body).toEqual({ path: '/pricing', site: 'site_abc', utm: { source: 'newsletter', campaign: 'launch' } })
   })
 
   it('sends nothing, and listens to nothing, when the browser asks not to be tracked', async () => {

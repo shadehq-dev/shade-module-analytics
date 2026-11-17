@@ -1,6 +1,6 @@
 import { lt } from 'drizzle-orm'
 import { definePlugin, getPluginSettings, localParts, readSiteSettings, requestRebuild } from '@shadestack/plugin-sdk/server'
-import { analyticsDaily, analyticsGoals, analyticsGoalsDaily, analyticsReferrers, analyticsSeen, analyticsSites } from './server/analytics.sql.ts'
+import { analyticsCampaigns, analyticsDaily, analyticsGoals, analyticsGoalsDaily, analyticsReferrers, analyticsSeen, analyticsSites } from './server/analytics.sql.ts'
 import { routes } from './server/routes.ts'
 import { STARTERS } from './server/starters.ts'
 
@@ -47,7 +47,7 @@ export default definePlugin({
   },
 
   db: {
-    tables: { analyticsSites, analyticsDaily, analyticsSeen, analyticsReferrers, analyticsGoals, analyticsGoalsDaily },
+    tables: { analyticsSites, analyticsDaily, analyticsSeen, analyticsReferrers, analyticsCampaigns, analyticsGoals, analyticsGoalsDaily },
     migrationsFolder: 'migrations'
   },
 
@@ -109,7 +109,7 @@ export default definePlugin({
       }
     },
     {
-      // Page views, referrers and goals per day: counts, but a row per page per day.
+      // Page views, referrers, campaigns and goals per day: counts, but a row per page per day.
       key: 'counts',
       label: 'analytics.retention.counts',
       help: 'analytics.retention.countsHelp',
@@ -119,8 +119,9 @@ export default definePlugin({
         const day = localParts(before, (await readSiteSettings(db)).timeZone).date
         const daily = await db.delete(analyticsDaily).where(lt(analyticsDaily.day, day)).returning({ day: analyticsDaily.day })
         const referrers = await db.delete(analyticsReferrers).where(lt(analyticsReferrers.day, day)).returning({ day: analyticsReferrers.day })
+        const campaigns = await db.delete(analyticsCampaigns).where(lt(analyticsCampaigns.day, day)).returning({ day: analyticsCampaigns.day })
         const goals = await db.delete(analyticsGoalsDaily).where(lt(analyticsGoalsDaily.day, day)).returning({ day: analyticsGoalsDaily.day })
-        return daily.length + referrers.length + goals.length
+        return daily.length + referrers.length + campaigns.length + goals.length
       }
     }
   ]

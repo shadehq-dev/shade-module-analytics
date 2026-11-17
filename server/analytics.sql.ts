@@ -76,3 +76,19 @@ export const analyticsGoalsDaily = pgTable('analytics_goals_daily', {
   primaryKey({ columns: [t.site, t.day, t.goal, t.path] }),
   index('analytics_goals_daily_day_idx').on(t.day)
 ])
+
+/**
+ * Page views per day that arrived with campaign parameters in their address (AN3): `utm_source`, `utm_medium` and
+ * `utm_campaign`, `''` where one was missing. Counts only: no hash, so nothing joins a campaign to a visitor.
+ */
+export const analyticsCampaigns = pgTable('analytics_campaigns', {
+  site: text('site').notNull().default(''),
+  day: date('day').notNull(),
+  source: text('source').notNull(),
+  medium: text('medium').notNull(),
+  campaign: text('campaign').notNull(),
+  views: integer('views').notNull().default(0)
+}, t => [
+  primaryKey({ columns: [t.site, t.day, t.source, t.medium, t.campaign] }),
+  index('analytics_campaigns_day_idx').on(t.day)
+])

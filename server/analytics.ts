@@ -3,7 +3,7 @@ import { and, asc, count, desc, eq, gte, lte, ne, sql } from 'drizzle-orm'
 import * as z from 'zod'
 import { addDays, assertCan, conflict, localParts, notFound, parseInput, isSitePath, readSiteSettings, recordAudit, type ServiceContext, teamMemberIdOf, validation } from '@shadestack/plugin-sdk/server'
 import { AnalyticsEvent, AnalyticsHit, AnalyticsQuery, CreateAnalyticsGoalInput, CreateAnalyticsSiteInput, type AnalyticsReport, type AnalyticsSite } from '../shared/analytics.ts'
-import { analyticsDaily, analyticsGoals, analyticsGoalsDaily, analyticsReferrers, analyticsSeen, analyticsSites } from './analytics.sql.ts'
+import { analyticsCampaigns, analyticsDaily, analyticsGoals, analyticsGoalsDaily, analyticsReferrers, analyticsSeen, analyticsSites } from './analytics.sql.ts'
 
 /*
  * Site analytics (decision 0018). The site's head part reports a page view (`recordHit`, public); editors read the
@@ -25,6 +25,10 @@ import { analyticsDaily, analyticsGoals, analyticsGoalsDaily, analyticsReferrers
  */
 export const MAX_PATHS_PER_DAY = 2000
 export const MAX_REFERRERS_PER_DAY = 500
+/** Distinct campaigns (source, medium and campaign together) one site stores per day (AN3), like referrer hosts. */
+export const MAX_CAMPAIGNS_PER_DAY = 500
+/** The longest campaign parameter kept; longer ones are cut. */
+export const MAX_CAMPAIGN_LENGTH = 100
 /** Distinct goal and page pairs one site stores per day (AN1); a new pair past it counts on the goal's `(other)` page. */
 export const MAX_GOAL_PAGES_PER_DAY = 2000
 /**
@@ -38,6 +42,20 @@ export const OTHER = '(other)'
 const BOTS = /bot|crawl|spider|slurp|preview|monitor|headless|lighthouse|curl|wget|python|httpclient|facebookexternalhit/i
 
 type Client = { ip: string | null, userAgent: string | null, origin?: string | null }
+
+/**
+ * A view's campaign (AN3), or null without one: each parameter trimmed, in lower case (so `Newsletter` and
+ * `newsletter` count together) and cut at `MAX_CAMPAIGN_LENGTH`. A value with `@` in it is dropped: it may be an email
+ * address a mailing tool put in the link, and nothing about who is kept.
+ */
+export function campaignOf(utm: AnalyticsHit['utm']): { source: string, medium: string, campaign: string } | null {
+  const clean = (value: string | undefined) => {
+    const text = (value ?? '').trim().toLowerCase().slice(0, MAX_CAMPAIGN_LENGTH)
+    return text.includes('@') ? '' : text
+  }
+  const found = { source: clean(utm?.source), medium: clean(utm?.medium), campaign: clean(utm?.campaign) }
+  return found.source || found.medium || found.campaign ? found : null
+}
 
 /**
  * Where a page view or a goal counts, and on which path (cut at `?` or `#`, no trailing slash); null where it does not:
@@ -85,6 +103,7 @@ export async function recordHit(ctx: ServiceContext, input: z.input<typeof Analy
   } catch {
     // Not a URL: no referrer.
   }
+  const campaign = campaignOf(hit.utm)
 
   await ctx.db.transaction(async (tx) => {
     // A site deleted since it was read above leaves no counts behind (N2): its row is held (`key share`) until the hit
@@ -116,6 +135,19 @@ export async function recordHit(ctx: ServiceContext, input: z.input<typeof Analy
       const host = same || hosts < MAX_REFERRERS_PER_DAY ? referrer : OTHER
       await tx.insert(analyticsReferrers).values({ site, day, host, views: 1 })
         .onConflictDoUpdate({ target: [analyticsReferrers.site, analyticsReferrers.day, analyticsReferrers.host], set: { views: sql`${analyticsReferrers.views} + 1` } })
+    }
+    if (campaign) {
+      // A new campaign over the day's cap counts as `(other)`, as referrer hosts do.
+      const [{ campaigns, same }] = await tx.select({
+        campaigns: sql<number>`count(*)::int`,
+        same: sql<number>`(count(*) filter (where ${analyticsCampaigns.source} = ${campaign.source} and ${analyticsCampaigns.medium} = ${campaign.medium} and ${analyticsCampaigns.campaign} = ${campaign.campaign}))::int`
+      }).from(analyticsCampaigns).where(and(eq(analyticsCampaigns.site, site), eq(analyticsCampaigns.day, day), ne(analyticsCampaigns.source, OTHER))) as [{ campaigns: number, same: number }]
+      const counted = same || campaigns < MAX_CAMPAIGNS_PER_DAY ? campaign : { source: OTHER, medium: '', campaign: '' }
+      await tx.insert(analyticsCampaigns).values({ site, day, ...counted, views: 1 })
+        .onConflictDoUpdate({
+          target: [analyticsCampaigns.site, analyticsCampaigns.day, analyticsCampaigns.source, analyticsCampaigns.medium, analyticsCampaigns.campaign],
+          set: { views: sql`${analyticsCampaigns.views} + 1` }
+        })
     }
     if (site) await tx.update(analyticsSites).set({ lastHitAt: now }).where(eq(analyticsSites.id, site))
     // Yesterday's hashes are deleted by the hourly 'visitors' purge (plugin.ts), not here: a delete across every site on
@@ -184,7 +216,7 @@ export async function getAnalytics(ctx: ServiceContext, query: z.input<typeof An
     rank: sql<number>`row_number() over (partition by ${analyticsGoalsDaily.goal} order by sum(${analyticsGoalsDaily.count}) desc, ${analyticsGoalsDaily.path})`.as('rank')
   }).from(analyticsGoalsDaily).where(inGoalPeriod).groupBy(analyticsGoalsDaily.goal, analyticsGoalsDaily.path).as('ranked')
 
-  const [totals, pages, referrers, goals, goalDays, goalPages] = await Promise.all([
+  const [totals, pages, referrers, campaigns, goals, goalDays, goalPages] = await Promise.all([
     ctx.db.select({ day: analyticsDaily.day, views: analyticsDaily.views, visitors: analyticsDaily.visitors })
       .from(analyticsDaily).where(and(inPeriod, eq(analyticsDaily.path, ''))),
     ctx.db.select({
@@ -196,6 +228,14 @@ export async function getAnalytics(ctx: ServiceContext, query: z.input<typeof An
     ctx.db.select({ host: analyticsReferrers.host, views: sql<number>`sum(${analyticsReferrers.views})::int` })
       .from(analyticsReferrers).where(and(eq(analyticsReferrers.site, site), gte(analyticsReferrers.day, from)))
       .groupBy(analyticsReferrers.host).orderBy(desc(sql`sum(${analyticsReferrers.views})`)).limit(10),
+    ctx.db.select({
+      source: analyticsCampaigns.source,
+      medium: analyticsCampaigns.medium,
+      campaign: analyticsCampaigns.campaign,
+      views: sql<number>`sum(${analyticsCampaigns.views})::int`
+    }).from(analyticsCampaigns).where(and(eq(analyticsCampaigns.site, site), gte(analyticsCampaigns.day, from)))
+      .groupBy(analyticsCampaigns.source, analyticsCampaigns.medium, analyticsCampaigns.campaign)
+      .orderBy(desc(sql`sum(${analyticsCampaigns.views})`), asc(analyticsCampaigns.source), asc(analyticsCampaigns.medium), asc(analyticsCampaigns.campaign)).limit(20),
     ctx.db.select({ name: analyticsGoals.name }).from(analyticsGoals).orderBy(asc(analyticsGoals.name)),
     ctx.db.select({ goal: analyticsGoalsDaily.goal, day: analyticsGoalsDaily.day, count: sql<number>`sum(${analyticsGoalsDaily.count})::int` })
       .from(analyticsGoalsDaily).where(inGoalPeriod).groupBy(analyticsGoalsDaily.goal, analyticsGoalsDaily.day),
@@ -216,6 +256,7 @@ export async function getAnalytics(ctx: ServiceContext, query: z.input<typeof An
     daily,
     pages,
     referrers,
+    campaigns,
     // A deleted goal's counts go with it, so the defined goals are all there is.
     goals: goals.map(({ name }) => {
       const perDay = new Map(goalDays.filter(row => row.goal === name).map(row => [row.day, row.count]))
@@ -279,7 +320,7 @@ export async function deleteAnalyticsSite(ctx: ServiceContext, id: string): Prom
   await ctx.db.transaction(async (tx) => {
     const [deleted] = await tx.delete(analyticsSites).where(eq(analyticsSites.id, id)).returning()
     if (!deleted) throw notFound('Site not found')
-    for (const table of [analyticsDaily, analyticsSeen, analyticsReferrers, analyticsGoalsDaily]) await tx.delete(table).where(eq(table.site, id))
+    for (const table of [analyticsDaily, analyticsSeen, analyticsReferrers, analyticsCampaigns, analyticsGoalsDaily]) await tx.delete(table).where(eq(table.site, id))
     await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'analytics_site', targetId: id, summary: `Stopped counting page views of ${deleted.name} and deleted its counts` })
   })
 }

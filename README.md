@@ -17,6 +17,11 @@ repository keeps that folder's history; earlier history is in SHADE's repository
   referrer hosts are stored; the rest is added to one `(other)` row, so totals still add up. The caps keep the tables
   from growing without limit, nothing more: hits counted at the same moment may each add a row and go over a cap by
   a few. A hit for a registered site that is deleted at that moment leaves no counts behind.
+- **Campaigns** (batch AN3): a page view whose address has `utm_source`, `utm_medium` or `utm_campaign` sends them
+  with the hit (nothing else of the query). Each is trimmed, put in lower case and cut at 100 characters; a value
+  with `@` in it is dropped (it may be an email address). Views are counted per site, day, source, medium and
+  campaign (`''` for a missing one), at most 500 campaigns per site and day, the rest under source `(other)`. No hash
+  and no visitors: a campaign is never joined to the day's visitor code.
 - **Other sites**: registered on the Analytics screen with their address, they get a script tag
   (`GET /api/v1/user/analytics/script.js`, loadable from other origins); only views sent from that address count.
 - **Goals**: names an admin defines on the screen (at most 50; lower case letters, digits and dashes, such as
@@ -89,7 +94,7 @@ What [Analytics (plugin)](https://docs.shadehq.dev/guide/plugins/analytics) in t
     `onPluginSettings` hook asks for a rebuild when that setting changes, as the plugin itself (SHADE delivers the
     hook on its worker, decision 0051), so `uses` lists `rebuild.request`. Its starters through
     `contributes.website.starters` (`@shadestack/plugin-website` an optional peer, so it runs without it).
-  - `shared/analytics.ts`: `AnalyticsHit` (`{ path, referrer?, site? }`), `AnalyticsEvent` (`{ goal, path, site? }`),
+  - `shared/analytics.ts`: `AnalyticsHit` (`{ path, referrer?, site?, utm? }`), `AnalyticsEvent` (`{ goal, path, site? }`),
     `GoalName`, `AnalyticsQuery` (`days` 7/30/90, default 30; `site`), `CreateAnalyticsSiteInput`,
     `CreateAnalyticsGoalInput`, `AnalyticsReport` (with `goals`: each defined goal's count, counts per day and top 10
     pages), `AnalyticsSite`.
@@ -103,7 +108,8 @@ What [Analytics (plugin)](https://docs.shadehq.dev/guide/plugins/analytics) in t
     whole site, site `''` SHADE's own), `analytics_seen` (key site + day + hash + path), `analytics_referrers` (key
     site + day + host, index on day), `analytics_goals` (key name), `analytics_goals_daily` (key site + day + goal +
     path, index on day). Migrations `migrations/0000_analytics.sql` and `0001_goals.sql`, tracked in
-    `__drizzle_migrations_analytics`.
+    `__drizzle_migrations_analytics`; `analytics_campaigns` (key site + day + source + medium + campaign, index on
+    day) in `0002_campaigns.sql`. `campaignOf` in `server/analytics.ts` cleans a hit's `utm`.
   - `server/routes.ts`: `POST /hit`, `POST /event` and `GET /script.js` (public, at `/api/v1/user/analytics/…`; the
     script with `crossOrigin: true`), `GET /report`, `GET`/`POST /sites`, `DELETE /sites/:id`, `POST /goals`,
     `DELETE /goals/:name` (session, at `/api/plugins/analytics/…`). `server/script.ts`: the script other sites include.
@@ -130,7 +136,9 @@ What [Analytics (plugin)](https://docs.shadehq.dev/guide/plugins/analytics) in t
   not defined refused, bots, other origins, the site's tools and paths it lacks ignored, nothing but the count kept;
   deleting a goal deletes its counts; another site's goals count only from its origin and go with the site; a full
   day folds new pages into the goal's `(other)`; the event route refuses a malformed body (400) and an unknown goal
-  (404), and is rate-limited like `/hit`.
+  (404), and is rate-limited like `/hit`. Campaigns (AN3): `campaignOf` trims, lowers, cuts and drops values with
+  `@`; views with them count per day apart from visitors, not for bots or the site's tools, per site and gone with a
+  deleted site; a full day folds new campaigns into `(other)`; the counts purge covers them.
 - `test/plugin.test.ts`: the manifest passes the loader's checks; its texts in English and Dutch; exempt, with the
   `statistics` category, its head gate, `askWhen` and the `askConsent` toggle.
 - `test/server/starters.test.ts`: each starter is a component the website editor takes (`checkComponent`), counting
@@ -155,7 +163,7 @@ Facts the guide used to give, kept here for developers.
   data-site="site_…"></script>`. The site's head part (rendered for the plugins that are on,
   `PublishedSiteData.plugins`; left out of previews) does nothing when `navigator.doNotTrack === '1'` or
   `navigator.globalPrivacyControl` is set; otherwise it sends one `navigator.sendBeacon` to `<user
-  API>/api/v1/user/analytics/hit` with `{ path: location.pathname, referrer: document.referrer }` as plain text (so no
+  API>/api/v1/user/analytics/hit` with `{ path: location.pathname, referrer: document.referrer, utm? }` as plain text (so no
   CORS preflight); the user API address comes from the `shade-user-api` meta tag.
 - A visitor's daily hash is HMAC-SHA256 (key derived from `APP_SECRET`, via the vault, `shade/kernel/vault.ts`) of
   `analytics | site | day | IP | user agent`. Ignored hits still answer 204: no user agent, or a user agent matching `bot`,

@@ -26,6 +26,12 @@
     "empty": "Geen paginaweergaven geteld in deze periode.",
     "referrers": "Kwamen van",
     "noReferrers": "Geen andere sites hebben in deze periode hierheen gelinkt.",
+    "campaigns": {
+      "title": "Campagnes",
+      "empty": "Geen paginaweergaven met campagneparameters (utm_source, utm_medium, utm_campaign) in deze periode.",
+      "none": "(geen)",
+      "source": "Bron / medium"
+    },
     "sites": {
       "own": "Deze website",
       "pick": "Site",
@@ -73,7 +79,7 @@
     "retention": {
       "visitors": "Statistieken: een bezoeker herkennen",
       "visitorsHelp": "Bezoekers worden maar één dag herkend; de dag erna is er niets meer dat bezoeken aan hen koppelt.",
-      "counts": "Statistieken: paginaweergaven, verwijzers en doelen per dag",
+      "counts": "Statistieken: paginaweergaven, verwijzers, campagnes en doelen per dag",
       "countsHelp": "Alleen tellingen, geen bezoekers. Gerekend vanaf de dag zelf."
     },
     "widgets": {

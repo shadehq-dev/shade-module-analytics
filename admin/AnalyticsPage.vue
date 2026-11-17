@@ -235,20 +235,40 @@ const periods = computed(() => [7, 30, 90].map(value => ({ label: t('analytics.d
               {{ t('analytics.empty') }}
             </p>
           </section>
-          <section class="flex flex-col gap-2">
-            <h2 class="font-semibold text-highlighted">
-              {{ t('analytics.referrers') }}
-            </h2>
-            <ul class="flex flex-col text-sm">
-              <li v-for="row in report.referrers" :key="row.host" class="flex justify-between border-t border-default py-1">
-                <span class="min-w-0 truncate" :title="row.host">{{ row.host }}</span>
-                <span>{{ number(row.views) }}</span>
-              </li>
-            </ul>
-            <p v-if="!report.referrers.length" class="text-sm text-muted">
-              {{ t('analytics.noReferrers') }}
-            </p>
-          </section>
+          <div class="flex flex-col gap-6">
+            <section class="flex flex-col gap-2">
+              <h2 class="font-semibold text-highlighted">
+                {{ t('analytics.referrers') }}
+              </h2>
+              <ul class="flex flex-col text-sm">
+                <li v-for="row in report.referrers" :key="row.host" class="flex justify-between border-t border-default py-1">
+                  <span class="min-w-0 truncate" :title="row.host">{{ row.host }}</span>
+                  <span>{{ number(row.views) }}</span>
+                </li>
+              </ul>
+              <p v-if="!report.referrers.length" class="text-sm text-muted">
+                {{ t('analytics.noReferrers') }}
+              </p>
+            </section>
+            <!-- Campaigns (AN3): page views that arrived with utm parameters in their address. -->
+            <section class="flex flex-col gap-2">
+              <h2 class="font-semibold text-highlighted">
+                {{ t('analytics.campaigns.title') }}
+              </h2>
+              <ul class="flex flex-col text-sm" data-testid="analytics-campaigns">
+                <li v-for="row in report.campaigns" :key="`${row.source}|${row.medium}|${row.campaign}`" class="flex justify-between gap-2 border-t border-default py-1">
+                  <span class="flex min-w-0 flex-col">
+                    <span class="truncate" :title="row.campaign">{{ row.campaign || t('analytics.campaigns.none') }}</span>
+                    <span class="truncate text-muted" :title="`${t('analytics.campaigns.source')}: ${row.source} / ${row.medium}`">{{ row.source || t('analytics.campaigns.none') }} / {{ row.medium || t('analytics.campaigns.none') }}</span>
+                  </span>
+                  <span>{{ number(row.views) }}</span>
+                </li>
+              </ul>
+              <p v-if="!report.campaigns.length" class="text-sm text-muted">
+                {{ t('analytics.campaigns.empty') }}
+              </p>
+            </section>
+          </div>
         </div>
 
         <!-- Goals (AN1): what visitors did on a page, by a name defined here; the site sends it. -->

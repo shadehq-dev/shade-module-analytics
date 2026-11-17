@@ -13,7 +13,9 @@ export const AnalyticsHit = z.object({
   /** `document.referrer`, if any. */
   referrer: z.string().max(2000).optional(),
   /** Another site's key (decision 0018); SHADE's own site sends none. */
-  site: z.string().max(64).optional()
+  site: z.string().max(64).optional(),
+  /** The campaign parameters in the page's address, when it has them (AN3): `utm_source`, `utm_medium`, `utm_campaign`. */
+  utm: z.object({ source: z.string().max(500).optional(), medium: z.string().max(500).optional(), campaign: z.string().max(500).optional() }).optional()
 })
 export type AnalyticsHit = z.infer<typeof AnalyticsHit>
 
@@ -69,6 +71,11 @@ export interface AnalyticsReport {
   daily: { day: string, views: number, visitors: number }[]
   pages: { path: string, views: number, visitors: number }[]
   referrers: { host: string, views: number }[]
+  /**
+   * The campaigns page views arrived with (AN3), top 20 by views: `''` for a parameter the address lacked, and
+   * `source` `(other)` for those past the day's cap.
+   */
+  campaigns: { source: string, medium: string, campaign: string, views: number }[]
   /**
    * Every goal the admin defined, by name, zeros included: how often it was reached in the period, per day (aligned
    * with `daily`) and on which pages (top 10).

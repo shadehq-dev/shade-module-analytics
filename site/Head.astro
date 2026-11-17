@@ -14,7 +14,10 @@ const { userApiUrl, preview } = Astro.props
       if (navigator.doNotTrack === '1' || navigator.globalPrivacyControl) return
       const api = document.currentScript?.dataset.api ?? ''
       const send = (route, data) => navigator.sendBeacon?.(`${api}/api/v1/user/analytics/${route}`, new Blob([JSON.stringify(data)], { type: 'text/plain' }))
-      send('hit', { path: location.pathname, referrer: document.referrer || undefined })
+      // The campaign parameters of the address, when a link brought the visitor with them (AN3); nothing else of it.
+      const query = new URLSearchParams(location.search)
+      const utm = { source: query.get('utm_source') || undefined, medium: query.get('utm_medium') || undefined, campaign: query.get('utm_campaign') || undefined }
+      send('hit', { path: location.pathname, referrer: document.referrer || undefined, utm: utm.source || utm.medium || utm.campaign ? utm : undefined })
       // A click on an element with `data-goal`, or inside one, counts that goal on this page (AN2). A beacon, so it is
       // sent when the click leaves the page too; a middle click (a new tab) counts as well.
       const count = (event) => {

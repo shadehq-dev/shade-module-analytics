@@ -31,6 +31,21 @@ test('counts a page view without cookies', async ({ page, context }) => {
   }).toContain('/nieuws')
 })
 
+// AN3: the campaign parameters of the address a visitor arrived at go with the page view, nothing else of the query.
+test('counts the campaign a visitor arrived with', async ({ page }) => {
+  const { api, admin } = JSON.parse(readFileSync(PREVIEW_FILE, 'utf8')) as { api: string, admin: { email: string, password: string } }
+  const campaign = `launch-${Date.now()}`
+  const hit = page.waitForRequest(request => request.url().endsWith('/api/v1/user/analytics/hit'))
+  await page.goto(`/nieuws?utm_source=newsletter&utm_medium=email&utm_campaign=${campaign}&ref=x`)
+  await hit
+
+  await signIn(page, admin.email, admin.password, { at: api })
+  await expect.poll(async () => {
+    const report = await (await page.request.get(`${api}/api/plugins/analytics/report?days=7`)).json() as { campaigns: { source: string, medium: string, campaign: string, views: number }[] }
+    return report.campaigns.find(row => row.campaign === campaign)
+  }).toEqual({ source: 'newsletter', medium: 'email', campaign, views: 1 })
+})
+
 // AN2: a click on an element with `data-goal` (the Counted button and link starters, or any element the editor gives
 // the attribute) counts that goal on the page, by a beacon, also when the element is inside it.
 test('counts a goal when an element with data-goal is clicked', async ({ page }) => {

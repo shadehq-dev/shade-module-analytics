@@ -38,6 +38,23 @@ test('counts a page view and shows it', async ({ page }) => {
 })
 
 /*
+ * Campaigns (AN3): a page view that arrived with utm parameters, on the Campaigns card.
+ */
+test('shows the campaigns page views arrived with', async ({ page }) => {
+  const campaign = `launch-${Date.now()}`
+  const sent = await page.request.post('/api/v1/user/analytics/hit', {
+    headers: { 'content-type': 'text/plain', 'user-agent': BROWSER },
+    data: JSON.stringify({ path: '/', utm: { source: 'Show-HN', medium: 'social', campaign } })
+  })
+  expect(sent.status()).toBe(204)
+
+  await page.goto('/plugins/analytics/analytics')
+  const row = page.getByTestId('analytics-campaigns').getByRole('listitem').filter({ hasText: campaign })
+  await expect(row).toContainText('show-hn / social')
+  await expect(row.locator(':scope > span').last()).toHaveText('1')
+})
+
+/*
  * Other sites (decision 0018): registered on the analytics screen, counted from their own address only.
  */
 test('counts the page views of another registered site', async ({ page }) => {
@@ -113,7 +130,7 @@ test('counts a goal the admin defined, and refuses one it did not', async ({ pag
 test('lists its retention periods with SHADE’s, the visitors’ fixed at one day', async ({ page }) => {
   await page.goto('/settings')
   await expect(page.getByRole('spinbutton', { name: 'Analytics: recognising a visitor' })).toBeDisabled()
-  await expect(page.getByRole('spinbutton', { name: 'Analytics: page views, referrers and goals per day' })).toHaveValue('730')
+  await expect(page.getByRole('spinbutton', { name: 'Analytics: page views, referrers, campaigns and goals per day' })).toHaveValue('730')
 })
 
 test('counts nothing while switched off, and its screen goes', async ({ page }) => {

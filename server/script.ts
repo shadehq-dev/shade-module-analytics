@@ -1,7 +1,7 @@
 /**
  * The script other sites include (decision 0018): it reads its own key (`data-site`) and address, and sends each page
- * view, and each click on an element with `data-goal` (AN2), the way SHADE's own site does: a beacon as text, no
- * cookies, nothing when the browser asks not to be tracked.
+ * view (with the address's campaign parameters, AN3), and each click on an element with `data-goal` (AN2), the way
+ * SHADE's own site does: a beacon as text, no cookies, nothing when the browser asks not to be tracked.
  */
 export const SCRIPT = `(() => {
   const script = document.currentScript
@@ -14,7 +14,12 @@ export const SCRIPT = `(() => {
     const body = JSON.stringify(Object.assign(data, { site }))
     navigator.sendBeacon && navigator.sendBeacon(api + '/api/v1/user/analytics/' + route, new Blob([body], { type: 'text/plain' }))
   }
-  const send = () => beacon('hit', { path: location.pathname, referrer: document.referrer || undefined })
+  // With the address's campaign parameters, when it has them (AN3); nothing else of the query is sent.
+  const send = () => {
+    const query = new URLSearchParams(location.search)
+    const utm = { source: query.get('utm_source') || undefined, medium: query.get('utm_medium') || undefined, campaign: query.get('utm_campaign') || undefined }
+    beacon('hit', { path: location.pathname, referrer: document.referrer || undefined, utm: utm.source || utm.medium || utm.campaign ? utm : undefined })
+  }
   send()
   // A click on an element with \`data-goal\`, or inside one, counts that goal on this page; a middle click too.
   const count = event => {
