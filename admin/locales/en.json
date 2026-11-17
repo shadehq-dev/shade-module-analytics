@@ -118,6 +118,9 @@
       "noNotFound": "No visits to pages that don't exist in this period.",
       "unknown": "(unknown)",
       "empty": "Nothing counted in this period."
+    },
+    "actions": {
+      "read": "Read analytics through the AI's tools"
     }
   }
 }

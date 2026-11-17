@@ -47,6 +47,12 @@ export const AnalyticsQuery = z.object({
   site: z.uuid().optional()
 })
 
+/** Page pairs (AN4) of a period, optionally only those from or to one page (AN6's `analytics_paths`). */
+export const PagePathsQuery = AnalyticsQuery.extend({
+  from: z.string().max(500).optional(),
+  to: z.string().max(500).optional()
+})
+
 /** Another site whose page views SHADE counts (decision 0018). */
 export interface AnalyticsSite {
   id: string

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { createTeamMember } from '@shadestack/e2e/helpers'
 
 /*
  * The admin, against SHADE's test instance with this plugin installed as a package (SHADE's e2e/plugin-config.ts).
@@ -91,6 +92,29 @@ test('shows page views by device and language, and credits the country data', as
   // Only the primary codes are kept: en-GB counts as English.
   await expect(page.getByTestId('analytics-languages').getByRole('row').filter({ hasText: 'English' }).filter({ hasText: 'German' })).toBeVisible()
   await expect(page.getByTestId('analytics-country-credit').getByRole('link', { name: 'IP Geolocation by DB-IP' })).toHaveAttribute('href', 'https://db-ip.com')
+})
+
+/*
+ * The AI's tools (AN6): an AI account's MCP token lists the three read-only tools and reads the summary.
+ */
+test('gives an AI client its read-only tools over MCP', async ({ page }) => {
+  const stamp = Date.now()
+  const ai = await createTeamMember(page.request, { email: `stats-${stamp}@shade.test`, name: 'Statistiekbot', role: 'ai' })
+  const { raw } = await (await page.request.post('/api/tokens', { data: { name: `Stats ${stamp}`, kind: 'mcp', userId: ai.id } })).json() as { raw: string }
+  const mcp = (id: number, method: string, params: Record<string, unknown>) => page.request.post('/api/mcp', {
+    headers: { authorization: `Bearer ${raw}`, accept: 'application/json, text/event-stream' },
+    data: { jsonrpc: '2.0', id, method, params }
+  })
+
+  const listed = await (await mcp(1, 'tools/list', {})).text()
+  for (const name of ['analytics_summary', 'analytics_goals', 'analytics_paths']) expect(listed).toContain(`"name":"${name}"`)
+  expect(listed).toMatch(/"name":"analytics_summary"[^]*?"readOnlyHint":true/)
+
+  const called = await mcp(2, 'tools/call', { name: 'analytics_summary', arguments: { days: 7 } })
+  expect(called.ok()).toBe(true)
+  const text = await called.text()
+  expect(text).not.toContain('"isError":true')
+  expect(text).toContain('totals')
 })
 
 /*

@@ -2,7 +2,9 @@ import { lt } from 'drizzle-orm'
 import { definePlugin, getPluginSettings, localParts, readSiteSettings, requestRebuild } from '@shadestack/plugin-sdk/server'
 import { analyticsBreakdowns, analyticsCampaigns, analyticsDaily, analyticsGoals, analyticsGoalsDaily, analyticsPaths, analyticsReferrers, analyticsSeen, analyticsSites } from './server/analytics.sql.ts'
 import { routes } from './server/routes.ts'
+import { analyticsTools } from './server/mcp.ts'
 import { STARTERS } from './server/starters.ts'
+import { ANALYTICS_ACTIONS } from './shared/actions.ts'
 
 export * from './shared/analytics.ts'
 
@@ -58,6 +60,14 @@ export default definePlugin({
   // Counted button and Counted link for the website editor (SHADE decision 0009; batch AN2): links that count a goal
   // through their `data-goal` attribute, which the head part sends. Only while the website plugin is installed and on.
   contributes: { website: { starters: STARTERS } },
+
+  // Read-only tools for an AI assistant (AN6): the summary, the goals and the page paths, counts only.
+  mcp: { tools: analyticsTools },
+  permissions: {
+    actions: ANALYTICS_ACTIONS,
+    // The AI's tools need an action the plugin grants to `ai`; admins hold it as they hold every action.
+    grants: { ai: ['analytics.read'] }
+  },
 
   admin: {
     locales: 'admin/locales',

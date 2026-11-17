@@ -4,7 +4,7 @@ import * as z from 'zod'
 import { COUNTRY_DATA } from './countries.data.ts'
 import { countryOf } from './countries.ts'
 import { addDays, assertCan, conflict, type DbOrTx, localParts, notFound, parseInput, isSitePath, readSiteSettings, recordAudit, type ServiceContext, teamMemberIdOf, validation } from '@shadestack/plugin-sdk/server'
-import { AnalyticsEvent, AnalyticsHit, AnalyticsQuery, CreateAnalyticsGoalInput, CreateAnalyticsSiteInput, type AnalyticsReport, type AnalyticsSite } from '../shared/analytics.ts'
+import { AnalyticsEvent, AnalyticsHit, AnalyticsQuery, PagePathsQuery, CreateAnalyticsGoalInput, CreateAnalyticsSiteInput, type AnalyticsReport, type AnalyticsSite } from '../shared/analytics.ts'
 import { analyticsBreakdowns, analyticsCampaigns, analyticsDaily, analyticsGoals, analyticsGoalsDaily, analyticsPaths, analyticsReferrers, analyticsSeen, analyticsSites } from './analytics.sql.ts'
 
 /*
@@ -284,12 +284,7 @@ export async function recordEvent(ctx: ServiceContext, input: z.input<typeof Ana
  */
 export async function getAnalytics(ctx: ServiceContext, query: z.input<typeof AnalyticsQuery>, now = new Date()): Promise<AnalyticsReport> {
   assertCan(ctx.actor, 'content.read')
-  const { days, site: siteId } = parseInput(AnalyticsQuery, query)
-  const [registered] = siteId ? await ctx.db.select().from(analyticsSites).where(eq(analyticsSites.id, siteId)) : []
-  if (siteId && !registered) throw notFound('Site not found')
-  const site = registered?.id ?? ''
-  const today = localParts(now, (await readSiteSettings(ctx.db)).timeZone).date
-  const from = addDays(today, -(days - 1))
+  const { days, registered, site, from } = await periodOf(ctx, parseInput(AnalyticsQuery, query), now)
   const inPeriod = and(eq(analyticsDaily.site, site), gte(analyticsDaily.day, from))
 
   const inGoalPeriod = and(eq(analyticsGoalsDaily.site, site), gte(analyticsGoalsDaily.day, from))
@@ -376,6 +371,31 @@ export async function getAnalytics(ctx: ServiceContext, query: z.input<typeof An
       }
     })
   }
+}
+
+/** The site a report is of (NOT_FOUND for an unknown one) and the first day of its period, in the site's time zone. */
+async function periodOf(ctx: ServiceContext, { days, site: siteId }: z.output<typeof AnalyticsQuery>, now: Date) {
+  const [registered] = siteId ? await ctx.db.select().from(analyticsSites).where(eq(analyticsSites.id, siteId)) : []
+  if (siteId && !registered) throw notFound('Site not found')
+  const today = localParts(now, (await readSiteSettings(ctx.db)).timeZone).date
+  return { days, registered, site: registered?.id ?? '', from: addDays(today, -(days - 1)) }
+}
+
+/**
+ * Page pairs (AN4) of the last 7, 30 or 90 days, most viewed first, at most 50: all, or only those from or to one page
+ * (`from`, `to`, cut and trimmed as a page view's path). Permission `content.read`. NOT_FOUND for an unknown site.
+ */
+export async function getPagePaths(ctx: ServiceContext, query: z.input<typeof PagePathsQuery>, now = new Date()): Promise<{ from: string, to: string, views: number }[]> {
+  assertCan(ctx.actor, 'content.read')
+  const input = parseInput(PagePathsQuery, query)
+  const { site, from } = await periodOf(ctx, input, now)
+  const page = (sent: string | undefined) => (sent === undefined ? undefined : pagePath(sent, false) ?? sent)
+  const [fromPage, toPage] = [page(input.from), page(input.to)]
+  return ctx.db.select({ from: analyticsPaths.from, to: analyticsPaths.to, views: sql<number>`sum(${analyticsPaths.views})::int` })
+    .from(analyticsPaths)
+    .where(and(eq(analyticsPaths.site, site), gte(analyticsPaths.day, from), fromPage ? eq(analyticsPaths.from, fromPage) : undefined, toPage ? eq(analyticsPaths.to, toPage) : undefined))
+    .groupBy(analyticsPaths.from, analyticsPaths.to)
+    .orderBy(desc(sql`sum(${analyticsPaths.views})`), asc(analyticsPaths.from), asc(analyticsPaths.to)).limit(50)
 }
 
 // ── Other sites (decision 0018) ─────────────────────────────────────────────────────────────────────────────

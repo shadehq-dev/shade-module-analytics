@@ -118,6 +118,9 @@
       "noNotFound": "Geen bezoeken aan pagina's die niet bestaan in deze periode.",
       "unknown": "(onbekend)",
       "empty": "Niets geteld in deze periode."
+    },
+    "actions": {
+      "read": "Statistieken lezen met de tools van de AI"
     }
   }
 }

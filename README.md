@@ -110,7 +110,8 @@ What [Analytics (plugin)](https://docs.shadehq.dev/guide/plugins/analytics) in t
 
 - Paths are from this repository's root.
   - `plugin.ts`: manifest (its six tables and migrations, routes, admin page and sidebar entry with `content.read`,
-    retention kinds `visitors` (fixed, one day) and `counts` (730 days, at least 90)). No permissions of its own, no
+    retention kinds `visitors` (fixed, one day) and `counts` (730 days, at least 90)). One action of its own,
+    `analytics.read` (`shared/actions.ts`, granted to `ai`), gating its MCP tools (`mcp`, AN6); no
     `personalData` part: counts, plus the daily hash (pseudonymous, kept for one day at most, not linked to an account).
     Consent (SHADE decision 0018 point 7): exempt, with the category `statistics` (gating its head part) applying
     while the setting `askConsent` (a toggle, off by default) is on, through `consent.askWhen`; the
@@ -137,6 +138,10 @@ What [Analytics (plugin)](https://docs.shadehq.dev/guide/plugins/analytics) in t
     on day) in `0003_paths.sql`. `campaignOf` in `server/analytics.ts` cleans a hit's `utm`; `countedPath` says how a
     path counts (hits and the page a view came from), `previousPage` reads the latter from the referrer;
     `primaryLanguage` and `countBreakdown` count AN5's breakdowns in `analytics_breakdowns` (`0004_breakdowns.sql`).
+  - `server/mcp.ts`: `analyticsTools`, three `safe-for-ai` read-only tools gated by `analytics.read`:
+    `analytics_summary` (the report without goals and paths, top 10 pages, and the registered sites),
+    `analytics_goals` and `analytics_paths` (`getPagePaths` in `server/analytics.ts`: at most 50 pairs, optionally
+    `from` or `to` one page). Their handlers read through the services, which check `content.read`.
   - `server/countries.ts`: `countryOf(ip)` (binary search in the data, decoded once) and `packCountries(csv, month)`,
     which `scripts/countries.ts` (`pnpm data:countries`) uses to write `server/countries.data.ts`.
   - `server/routes.ts`: `POST /hit`, `POST /event` and `GET /script.js` (public, at `/api/v1/user/analytics/…`; the
@@ -178,6 +183,11 @@ What [Analytics (plugin)](https://docs.shadehq.dev/guide/plugins/analytics) in t
   reads. The script test: the device class and the page's language, nothing else of the screen.
 - `test/plugin.test.ts`: the manifest passes the loader's checks; its texts in English and Dutch; exempt, with the
   `statistics` category, its head gate, `askWhen` and the `askConsent` toggle.
+- `test/server/mcp.test.ts` (Postgres): the tools are `safe-for-ai`, read-only and gated by `analytics.read`
+  (granted to `ai`), the manifest passes the loader's checks; each refuses an actor without `content.read`; they answer
+  from the counts (summary without goals, goals per page, pairs filtered by `to` and `from`, NOT_FOUND for an unknown
+  site) and change no row. `e2e/analytics.spec.ts` also: an AI account's MCP token lists the three tools as read-only
+  and calls the summary.
 - `test/server/starters.test.ts`: each starter is a component the website editor takes (`checkComponent`), counting
   through a bound `data-goal`. `test/server/script.test.ts`: the script other sites include, against a stand-in
   browser: without `data-site` it sends nothing; a click on a `data-goal` element or inside one sends the goal with
