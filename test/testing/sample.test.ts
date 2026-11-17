@@ -1,13 +1,13 @@
 import { fileURLToPath } from 'node:url'
 import { and, eq, ne } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { tables, testInstance, TEST_DATABASE_URL, type TestInstance } from '@shadestack/plugin-sdk/testing'
+import { tables, testInstance, type TestInstance } from '@shadestack/plugin-sdk/testing'
 import analytics from '../../plugin.ts'
 import { analyticsDaily } from '../../server/analytics.sql.ts'
 import { getAnalytics } from '../../server/analytics.ts'
 import { seedSampleViews } from '../../testing/sample.ts'
 
-describe.skipIf(!TEST_DATABASE_URL)('sample page views', () => {
+describe('sample page views', () => {
   let test: TestInstance
 
   beforeAll(async () => {

@@ -16,8 +16,9 @@ export default definePlugin({
   version: '0.1.0',
   shade: '^0.1.0',
   description: 'Page views without cookies: of the site, and of other sites with a script tag.',
-  // What it may do (SHADE decision 0008): its public routes (the counter and its script) and the admin's.
-  capabilities: { http: {}, adminPlaces: {}, consent: {} },
+  // What it may do (SHADE decision 0008): its public routes (the counter and its script) and the admin's, and hearing
+  // its own settings saved (subscribe).
+  capabilities: { http: {}, adminPlaces: {}, consent: {}, subscribe: {} },
   // Its settings hook runs as the plugin itself (SHADE decision 0051), so it asks for the rebuild in its own name.
   uses: ['rebuild.request'],
   // Its head part sends each page view to this instance, without cookies or anything kept about the visitor past the
@@ -40,8 +41,9 @@ export default definePlugin({
 
   // The site's pages carry the banner and the head part as built, so a change of askConsent rebuilds them, as switching
   // the plugin on or off does.
-  hooks: {
-    onPluginSettings: (ctx, { plugin, changed }) => {
+  on: {
+    'plugins.plugin.settings-changed': async (ctx, event) => {
+      const { plugin, changed } = event.data as { plugin: string, changed: string[] }
       if (plugin === 'analytics' && changed.includes('askConsent')) requestRebuild(ctx, 'Asking for consent changed')
     }
   },

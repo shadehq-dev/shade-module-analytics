@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import { and, eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { runQueuedJobs, tables, testInstance, TEST_DATABASE_URL, updatePluginSettings, type TestInstance } from '@shadestack/plugin-sdk/testing'
+import { runQueuedJobs, tables, testInstance, updatePluginSettings, type TestInstance } from '@shadestack/plugin-sdk/testing'
 import analytics from '../../plugin.ts'
 import { analyticsBreakdowns, analyticsCampaigns, analyticsDaily, analyticsGoals, analyticsGoalsDaily, analyticsPaths, analyticsReferrers, analyticsSeen, analyticsSites } from '../../server/analytics.sql.ts'
 import { campaignOf, createAnalyticsGoal, createAnalyticsSite, deleteAnalyticsGoal, deleteAnalyticsSite, getAnalytics, listAnalyticsSites, MAX_BREAKDOWN_VALUES_PER_DAY, MAX_CAMPAIGNS_PER_DAY, MAX_GOAL_PAGES_PER_DAY, MAX_GOALS, MAX_PAGE_PAIRS_PER_DAY, MAX_PATHS_PER_DAY, MAX_REFERRERS_PER_DAY, OTHER, primaryLanguage, recordEvent, recordHit } from '../../server/analytics.ts'
@@ -14,7 +14,7 @@ vi.mock('../../server/countries.data.ts', async () => ({ COUNTRY_DATA: (await im
 const FIREFOX = 'Mozilla/5.0 (Windows NT 10.0; rv:131.0) Gecko/20100101 Firefox/131.0'
 const SAFARI = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile Safari/604.1'
 
-describe.skipIf(!TEST_DATABASE_URL)('analytics', () => {
+describe('analytics', () => {
   let test: TestInstance
 
   beforeAll(async () => {
@@ -51,7 +51,7 @@ describe.skipIf(!TEST_DATABASE_URL)('analytics', () => {
     await runQueuedJobs(test.ctx('admin'))
     const reasons: string[] = []
     const watched = test.ctx('admin', { extra: { rebuild: { request: (reason: string) => { reasons.push(reason) }, flush: async () => {} } } })
-    // Its hook hears the save on the worker, as the plugin itself (SHADE decision 0051).
+    // It hears the save in `on` on the worker, as the plugin itself (SHADE decision 0051).
     await updatePluginSettings(watched, 'analytics', { values: { askConsent: true } })
     await runQueuedJobs(watched)
     await updatePluginSettings(watched, 'analytics', { values: { askConsent: false } })
