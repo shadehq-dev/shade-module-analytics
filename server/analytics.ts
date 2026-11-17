@@ -1,9 +1,9 @@
 import { randomBytes } from 'node:crypto'
-import { and, asc, count, desc, eq, gte, ne, sql } from 'drizzle-orm'
+import { and, asc, count, desc, eq, gte, lte, ne, sql } from 'drizzle-orm'
 import * as z from 'zod'
-import { addDays, assertCan, conflict, localParts, notFound, parseInput, isSitePath, readSiteSettings, recordAudit, type ServiceContext, teamMemberIdOf } from '@shadestack/plugin-sdk/server'
-import { AnalyticsHit, AnalyticsQuery, CreateAnalyticsSiteInput, type AnalyticsReport, type AnalyticsSite } from '../shared/analytics.ts'
-import { analyticsDaily, analyticsReferrers, analyticsSeen, analyticsSites } from './analytics.sql.ts'
+import { addDays, assertCan, conflict, localParts, notFound, parseInput, isSitePath, readSiteSettings, recordAudit, type ServiceContext, teamMemberIdOf, validation } from '@shadestack/plugin-sdk/server'
+import { AnalyticsEvent, AnalyticsHit, AnalyticsQuery, CreateAnalyticsGoalInput, CreateAnalyticsSiteInput, type AnalyticsReport, type AnalyticsSite } from '../shared/analytics.ts'
+import { analyticsDaily, analyticsGoals, analyticsGoalsDaily, analyticsReferrers, analyticsSeen, analyticsSites } from './analytics.sql.ts'
 
 /*
  * Site analytics (decision 0018). The site's head part reports a page view (`recordHit`, public); editors read the
@@ -25,43 +25,56 @@ import { analyticsDaily, analyticsReferrers, analyticsSeen, analyticsSites } fro
  */
 export const MAX_PATHS_PER_DAY = 2000
 export const MAX_REFERRERS_PER_DAY = 500
+/** Distinct goal and page pairs one site stores per day (AN1); a new pair past it counts on the goal's `(other)` page. */
+export const MAX_GOAL_PAGES_PER_DAY = 2000
+/**
+ * How many goals an admin may define (AN1), which bounds the goal counts. Like the caps above it is not exact: goals
+ * added at the very same moment may go over by a few.
+ */
+export const MAX_GOALS = 50
 /** The row that holds what did not fit under the caps (not a path, not a host name). */
 export const OTHER = '(other)'
 
 const BOTS = /bot|crawl|spider|slurp|preview|monitor|headless|lighthouse|curl|wget|python|httpclient|facebookexternalhit/i
 
+type Client = { ip: string | null, userAgent: string | null, origin?: string | null }
+
 /**
- * Counts one page view. **Public**: no permission check. Ignored (without error) for bots and without a way to hash
- * (no vault), and:
- * - SHADE's own site (no `site`): for paths that are not the site's pages, and when the request names an origin that is
- *   not the site's;
- * - another site (`site`, its key; decision 0018): unless the key is registered and the request comes from that
- *   site's origin (`client.origin`, the browser's `Origin` header).
+ * Where a page view or a goal counts, and on which path (cut at `?` or `#`, no trailing slash); null where it does not:
+ * - SHADE's own site (no `site`): not for paths that are not the site's pages, nor when the request names an origin
+ *   that is not the site's;
+ * - another site (`site`, its key; decision 0018): only when the key is registered and the request comes from that
+ *   site's origin (`origin`, the browser's `Origin` header).
  */
-export async function recordHit(ctx: ServiceContext, input: z.input<typeof AnalyticsHit>, client: { ip: string | null, userAgent: string | null, origin?: string | null }, now = new Date()): Promise<void> {
+async function sourceOf(ctx: ServiceContext, sent: { path: string, site?: string | undefined }, origin: string | null | undefined) {
+  const path = sent.path.split(/[?#]/)[0]!.replace(/\/+$/, '') || '/'
+  if (!path.startsWith('/')) return null
+  const settings = await readSiteSettings(ctx.db)
+  if (sent.site) {
+    const [registered] = await ctx.db.select().from(analyticsSites).where(eq(analyticsSites.key, sent.site))
+    if (!registered || !origin || origin !== registered.origin) return null
+    return { site: registered.id, path, ownHost: new URL(registered.origin).hostname.toLowerCase(), settings }
+  }
+  if (/^\/(preview|account|pagefind|_astro|_server-islands)(\/|$)/.test(path)) return null
+  // Only addresses the site has (its published pages and item pages, `public_paths`): scripted hits cannot add
+  // made-up paths. Until the first publish fills that list, every path counts.
+  if (!(await isSitePath(ctx.db, path))) return null
+  // Beacons from the site carry its origin; a request without an Origin header is not refused (not a browser).
+  const siteUrl = new URL(settings.siteUrl)
+  if (origin && origin !== siteUrl.origin) return null
+  return { site: '', path, ownHost: siteUrl.hostname.toLowerCase(), settings }
+}
+
+/**
+ * Counts one page view. **Public**: no permission check. Ignored (without error) for bots, without a way to hash (no
+ * vault), and where it does not count (`sourceOf`).
+ */
+export async function recordHit(ctx: ServiceContext, input: z.input<typeof AnalyticsHit>, client: Client, now = new Date()): Promise<void> {
   const hit = parseInput(AnalyticsHit, input)
   if (!ctx.vault || !client.userAgent || BOTS.test(client.userAgent)) return
-  const path = hit.path.split(/[?#]/)[0]!.replace(/\/+$/, '') || '/'
-  if (!path.startsWith('/')) return
-
-  const settings = await readSiteSettings(ctx.db)
-  let site = ''
-  let ownHost: string
-  if (hit.site) {
-    const [registered] = await ctx.db.select().from(analyticsSites).where(eq(analyticsSites.key, hit.site))
-    if (!registered || !client.origin || client.origin !== registered.origin) return
-    site = registered.id
-    ownHost = new URL(registered.origin).hostname.toLowerCase()
-  } else {
-    if (/^\/(preview|account|pagefind|_astro|_server-islands)(\/|$)/.test(path)) return
-    // Only addresses the site has (its published pages and item pages, `public_paths`): scripted hits cannot add
-    // made-up paths. Until the first publish fills that list, every path counts.
-    if (!(await isSitePath(ctx.db, path))) return
-    // Beacons from the site carry its origin; a request without an Origin header is not refused (not a browser).
-    const siteUrl = new URL(settings.siteUrl)
-    if (client.origin && client.origin !== siteUrl.origin) return
-    ownHost = siteUrl.hostname.toLowerCase()
-  }
+  const source = await sourceOf(ctx, hit, client.origin)
+  if (!source) return
+  const { site, path, ownHost, settings } = source
 
   const day = localParts(now, settings.timeZone).date
   const hash = ctx.vault.hash(`analytics|${site}|${day}|${client.ip ?? ''}|${client.userAgent}`)
@@ -111,6 +124,44 @@ export async function recordHit(ctx: ServiceContext, input: z.input<typeof Analy
 }
 
 /**
+ * Counts one goal reached on a page (AN1). **Public**: no permission check. NOT_FOUND for a goal the admin has not
+ * defined, so a site cannot add names of its own. Otherwise ignored (without error) like a page view: for bots and
+ * where it does not count (`sourceOf`). Only a count per goal, page and day is kept: no hash, nothing about who.
+ */
+export async function recordEvent(ctx: ServiceContext, input: z.input<typeof AnalyticsEvent>, client: Pick<Client, 'userAgent' | 'origin'>, now = new Date()): Promise<void> {
+  const event = parseInput(AnalyticsEvent, input)
+  const [defined] = await ctx.db.select({ name: analyticsGoals.name }).from(analyticsGoals).where(eq(analyticsGoals.name, event.goal))
+  if (!defined) throw notFound('Unknown goal')
+  if (!client.userAgent || BOTS.test(client.userAgent)) return
+  const source = await sourceOf(ctx, event, client.origin)
+  if (!source) return
+  const { site, path, settings } = source
+  const day = localParts(now, settings.timeZone).date
+
+  await ctx.db.transaction(async (tx) => {
+    // A site or goal deleted since it was read leaves no counts behind, as for hits (N2): both rows are held
+    // (`key share`) until the count is in.
+    if (site) {
+      const [still] = await tx.select({ id: analyticsSites.id }).from(analyticsSites).where(eq(analyticsSites.id, site)).for('key share')
+      if (!still) return
+    }
+    const [goal] = await tx.select({ name: analyticsGoals.name }).from(analyticsGoals).where(eq(analyticsGoals.name, event.goal)).for('key share')
+    if (!goal) return
+    // A new goal and page pair over the day's cap counts on the goal's `(other)` page, so the goal's total still adds up.
+    const [{ pairs, known }] = await tx.select({
+      pairs: sql<number>`count(*)::int`,
+      known: sql<number>`(count(*) filter (where ${analyticsGoalsDaily.goal} = ${event.goal} and ${analyticsGoalsDaily.path} = ${path}))::int`
+    }).from(analyticsGoalsDaily).where(and(eq(analyticsGoalsDaily.site, site), eq(analyticsGoalsDaily.day, day), ne(analyticsGoalsDaily.path, OTHER))) as [{ pairs: number, known: number }]
+    const counted = known || pairs < MAX_GOAL_PAGES_PER_DAY ? path : OTHER
+    await tx.insert(analyticsGoalsDaily).values({ site, day, goal: event.goal, path: counted, count: 1 })
+      .onConflictDoUpdate({
+        target: [analyticsGoalsDaily.site, analyticsGoalsDaily.day, analyticsGoalsDaily.goal, analyticsGoalsDaily.path],
+        set: { count: sql`${analyticsGoalsDaily.count} + 1` }
+      })
+  })
+}
+
+/**
  * Page views, visitors, top pages and referrers of the last 7, 30 or 90 days, of SHADE's own site or a registered
  * one (`site`). Permission `content.read`. NOT_FOUND for an unknown site.
  */
@@ -124,7 +175,16 @@ export async function getAnalytics(ctx: ServiceContext, query: z.input<typeof An
   const from = addDays(today, -(days - 1))
   const inPeriod = and(eq(analyticsDaily.site, site), gte(analyticsDaily.day, from))
 
-  const [totals, pages, referrers] = await Promise.all([
+  const inGoalPeriod = and(eq(analyticsGoalsDaily.site, site), gte(analyticsGoalsDaily.day, from))
+  // Each goal's most frequent pages, at most 10 per goal, ranked in the database.
+  const ranked = ctx.db.select({
+    goal: analyticsGoalsDaily.goal,
+    path: analyticsGoalsDaily.path,
+    count: sql<number>`sum(${analyticsGoalsDaily.count})::int`.as('count'),
+    rank: sql<number>`row_number() over (partition by ${analyticsGoalsDaily.goal} order by sum(${analyticsGoalsDaily.count}) desc, ${analyticsGoalsDaily.path})`.as('rank')
+  }).from(analyticsGoalsDaily).where(inGoalPeriod).groupBy(analyticsGoalsDaily.goal, analyticsGoalsDaily.path).as('ranked')
+
+  const [totals, pages, referrers, goals, goalDays, goalPages] = await Promise.all([
     ctx.db.select({ day: analyticsDaily.day, views: analyticsDaily.views, visitors: analyticsDaily.visitors })
       .from(analyticsDaily).where(and(inPeriod, eq(analyticsDaily.path, ''))),
     ctx.db.select({
@@ -135,7 +195,11 @@ export async function getAnalytics(ctx: ServiceContext, query: z.input<typeof An
       .groupBy(analyticsDaily.path).orderBy(desc(sql`sum(${analyticsDaily.views})`)).limit(20),
     ctx.db.select({ host: analyticsReferrers.host, views: sql<number>`sum(${analyticsReferrers.views})::int` })
       .from(analyticsReferrers).where(and(eq(analyticsReferrers.site, site), gte(analyticsReferrers.day, from)))
-      .groupBy(analyticsReferrers.host).orderBy(desc(sql`sum(${analyticsReferrers.views})`)).limit(10)
+      .groupBy(analyticsReferrers.host).orderBy(desc(sql`sum(${analyticsReferrers.views})`)).limit(10),
+    ctx.db.select({ name: analyticsGoals.name }).from(analyticsGoals).orderBy(asc(analyticsGoals.name)),
+    ctx.db.select({ goal: analyticsGoalsDaily.goal, day: analyticsGoalsDaily.day, count: sql<number>`sum(${analyticsGoalsDaily.count})::int` })
+      .from(analyticsGoalsDaily).where(inGoalPeriod).groupBy(analyticsGoalsDaily.goal, analyticsGoalsDaily.day),
+    ctx.db.select({ goal: ranked.goal, path: ranked.path, count: ranked.count }).from(ranked).where(lte(ranked.rank, 10)).orderBy(asc(ranked.rank))
   ])
 
   const byDay = new Map(totals.map(row => [row.day, row]))
@@ -151,7 +215,18 @@ export async function getAnalytics(ctx: ServiceContext, query: z.input<typeof An
     totals: { views: daily.reduce((sum, row) => sum + row.views, 0), visitors: daily.reduce((sum, row) => sum + row.visitors, 0) },
     daily,
     pages,
-    referrers
+    referrers,
+    // A deleted goal's counts go with it, so the defined goals are all there is.
+    goals: goals.map(({ name }) => {
+      const perDay = new Map(goalDays.filter(row => row.goal === name).map(row => [row.day, row.count]))
+      const goalDaily = daily.map(row => perDay.get(row.day) ?? 0)
+      return {
+        name,
+        count: goalDaily.reduce((sum, value) => sum + value, 0),
+        daily: goalDaily,
+        pages: goalPages.filter(row => row.goal === name).map(({ path, count }) => ({ path, count }))
+      }
+    })
   }
 }
 
@@ -204,7 +279,37 @@ export async function deleteAnalyticsSite(ctx: ServiceContext, id: string): Prom
   await ctx.db.transaction(async (tx) => {
     const [deleted] = await tx.delete(analyticsSites).where(eq(analyticsSites.id, id)).returning()
     if (!deleted) throw notFound('Site not found')
-    for (const table of [analyticsDaily, analyticsSeen, analyticsReferrers]) await tx.delete(table).where(eq(table.site, id))
+    for (const table of [analyticsDaily, analyticsSeen, analyticsReferrers, analyticsGoalsDaily]) await tx.delete(table).where(eq(table.site, id))
     await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'analytics_site', targetId: id, summary: `Stopped counting page views of ${deleted.name} and deleted its counts` })
+  })
+}
+
+// ── Goals (AN1) ─────────────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Defines a goal the sites may report, by the name they send. Permission `settings.update`. CONFLICT when it exists
+ * already; VALIDATION past `MAX_GOALS`. Audit `settings.update`.
+ */
+export async function createAnalyticsGoal(ctx: ServiceContext, input: z.input<typeof CreateAnalyticsGoalInput>): Promise<{ name: string }> {
+  assertCan(ctx.actor, 'settings.update')
+  const { name } = parseInput(CreateAnalyticsGoalInput, input)
+  const [{ total }] = await ctx.db.select({ total: count() }).from(analyticsGoals) as [{ total: number }]
+  if (total >= MAX_GOALS) throw validation('At most 50 goals')
+  await ctx.db.transaction(async (tx) => {
+    const [created] = await tx.insert(analyticsGoals).values({ name, createdBy: teamMemberIdOf(ctx) }).onConflictDoNothing().returning()
+    if (!created) throw conflict('This goal is counted already')
+    await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'analytics_goal', targetId: name, summary: `Started counting the goal ${name}` })
+  })
+  return { name }
+}
+
+/** Stops counting a goal and deletes its counts, of every site. Permission `settings.update`. NOT_FOUND. Audit `settings.update`. */
+export async function deleteAnalyticsGoal(ctx: ServiceContext, name: string): Promise<void> {
+  assertCan(ctx.actor, 'settings.update')
+  await ctx.db.transaction(async (tx) => {
+    const [deleted] = await tx.delete(analyticsGoals).where(eq(analyticsGoals.name, name)).returning()
+    if (!deleted) throw notFound('Goal not found')
+    await tx.delete(analyticsGoalsDaily).where(eq(analyticsGoalsDaily.goal, name))
+    await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'analytics_goal', targetId: name, summary: `Stopped counting the goal ${name} and deleted its counts` })
   })
 }

@@ -1,6 +1,6 @@
 import { parseInput, type PluginRoute } from '@shadestack/plugin-sdk/server'
-import { AnalyticsHit, AnalyticsQuery, CreateAnalyticsSiteInput } from '../shared/analytics.ts'
-import { createAnalyticsSite, deleteAnalyticsSite, getAnalytics, listAnalyticsSites, recordHit } from './analytics.ts'
+import { AnalyticsEvent, AnalyticsHit, AnalyticsQuery, CreateAnalyticsGoalInput, CreateAnalyticsSiteInput } from '../shared/analytics.ts'
+import { createAnalyticsGoal, createAnalyticsSite, deleteAnalyticsGoal, deleteAnalyticsSite, getAnalytics, listAnalyticsSites, recordEvent, recordHit } from './analytics.ts'
 import { SCRIPT } from './script.ts'
 
 const noContent = () => new Response(null, { status: 204 })
@@ -22,6 +22,19 @@ export const routes: PluginRoute[] = [
       if (parsed.success) {
         await recordHit(ctx, parsed.data, { ip: request.ip, userAgent: request.headers['user-agent'] ?? null, origin: request.headers.origin ?? null })
       }
+      return noContent()
+    }
+  },
+  {
+    // A goal reached on a page (AN1), sent like a page view (a beacon as text, no preflight) and rate-limited like it.
+    // Unlike a page view it says when it is refused, so a site's mistakes show up: 400 for a malformed body, 404 for a
+    // goal the admin has not defined. 204 otherwise, counted or not (bots, another origin, a path the site lacks).
+    method: 'POST',
+    path: '/event',
+    auth: 'public',
+    rateLimit: { limit: 120, windowMs: 60_000, key: 'ip' },
+    handler: async (ctx, request) => {
+      await recordEvent(ctx, parseInput(AnalyticsEvent, request.body), { userAgent: request.headers['user-agent'] ?? null, origin: request.headers.origin ?? null })
       return noContent()
     }
   },
@@ -56,6 +69,19 @@ export const routes: PluginRoute[] = [
     path: '/sites/:id',
     handler: async (ctx, request) => {
       await deleteAnalyticsSite(ctx, request.params.id ?? '')
+      return noContent()
+    }
+  },
+  {
+    method: 'POST',
+    path: '/goals',
+    handler: (ctx, request) => createAnalyticsGoal(ctx, parseInput(CreateAnalyticsGoalInput, request.body))
+  },
+  {
+    method: 'DELETE',
+    path: '/goals/:name',
+    handler: async (ctx, request) => {
+      await deleteAnalyticsGoal(ctx, request.params.name ?? '')
       return noContent()
     }
   }

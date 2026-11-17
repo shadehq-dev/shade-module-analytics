@@ -50,10 +50,30 @@
       "removeFailed": "Could not remove the site",
       "cancel": "Cancel"
     },
+    "goals": {
+      "title": "Goals",
+      "intro": "How often visitors did something that matters on a page, such as clicking “Get started” or sending the contact form. Add a goal here, then let the site send its name when it happens. Names not added here are refused. Only the count per day and page is kept, nothing about who.",
+      "none": "No goals yet.",
+      "new": "Add a goal",
+      "name": "Name",
+      "nameHelp": "What the site sends: lower case letters, digits and dashes, such as contact-sent.",
+      "added": "Counting {name}",
+      "addFailed": "Could not add the goal",
+      "remove": "Stop counting {name}",
+      "removeTitle": "Stop counting {name}?",
+      "removeDescription": "Its counts are deleted, for every site. The site's calls with this name are refused from then on.",
+      "delete": "Stop and delete",
+      "removed": "{name} removed",
+      "removeFailed": "Could not remove the goal",
+      "details": "Pages and days",
+      "times": "times",
+      "pagesCaption": "Pages where {name} was reached",
+      "daysCaption": "Days on which {name} was reached"
+    },
     "retention": {
       "visitors": "Analytics: recognising a visitor",
       "visitorsHelp": "Visitors are recognised for one day only; the next day nothing is left that links visits to them.",
-      "counts": "Analytics: page views and referrers per day",
+      "counts": "Analytics: page views, referrers and goals per day",
       "countsHelp": "Counts only, no visitors. Counted from the day itself."
     },
     "widgets": {

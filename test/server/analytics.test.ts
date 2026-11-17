@@ -3,8 +3,8 @@ import { and, eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { runQueuedJobs, tables, testInstance, TEST_DATABASE_URL, updatePluginSettings, type TestInstance } from '@shadestack/plugin-sdk/testing'
 import analytics from '../../plugin.ts'
-import { analyticsDaily, analyticsReferrers, analyticsSeen, analyticsSites } from '../../server/analytics.sql.ts'
-import { createAnalyticsSite, deleteAnalyticsSite, getAnalytics, listAnalyticsSites, MAX_PATHS_PER_DAY, MAX_REFERRERS_PER_DAY, OTHER, recordHit } from '../../server/analytics.ts'
+import { analyticsDaily, analyticsGoals, analyticsGoalsDaily, analyticsReferrers, analyticsSeen, analyticsSites } from '../../server/analytics.sql.ts'
+import { createAnalyticsGoal, createAnalyticsSite, deleteAnalyticsGoal, deleteAnalyticsSite, getAnalytics, listAnalyticsSites, MAX_GOAL_PAGES_PER_DAY, MAX_GOALS, MAX_PATHS_PER_DAY, MAX_REFERRERS_PER_DAY, OTHER, recordEvent, recordHit } from '../../server/analytics.ts'
 import { routes } from '../../server/routes.ts'
 import { SCRIPT } from '../../server/script.ts'
 import { holdLock, outcomeOf, untilWaiting } from '@shadestack/plugin-sdk/testing'
@@ -24,6 +24,8 @@ describe.skipIf(!TEST_DATABASE_URL)('analytics', () => {
     await test.db.delete(analyticsDaily)
     await test.db.delete(analyticsSeen)
     await test.db.delete(analyticsReferrers)
+    await test.db.delete(analyticsGoalsDaily)
+    await test.db.delete(analyticsGoals)
     await test.db.delete(tables.publicPaths)
     await test.db.delete(analyticsSites)
   })
@@ -201,6 +203,114 @@ describe.skipIf(!TEST_DATABASE_URL)('analytics', () => {
     })
   })
 
+  describe('goals (AN1)', () => {
+    const reach = (goal: string, path: string, when = day1, client: { userAgent?: string | null, origin?: string | null, site?: string } = {}) =>
+      recordEvent(ctx(null), { goal, path, ...(client.site ? { site: client.site } : {}) }, { userAgent: client.userAgent === undefined ? FIREFOX : client.userAgent, origin: client.origin ?? null }, when)
+
+    it('are defined by an admin, by a name the site sends', async () => {
+      await expect(createAnalyticsGoal(ctx('editor'), { name: 'get-started' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+      for (const name of ['Get started', 'get_started', '-x', 'x'.repeat(41), '']) {
+        await expect(createAnalyticsGoal(ctx(), { name })).rejects.toMatchObject({ code: 'VALIDATION' })
+      }
+      expect(await createAnalyticsGoal(ctx(), { name: 'get-started' })).toEqual({ name: 'get-started' })
+      await expect(createAnalyticsGoal(ctx(), { name: 'get-started' })).rejects.toMatchObject({ code: 'CONFLICT' })
+      await expect(deleteAnalyticsGoal(ctx('editor'), 'get-started')).rejects.toMatchObject({ code: 'FORBIDDEN' })
+      await expect(deleteAnalyticsGoal(ctx(), 'unknown')).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    })
+
+    it('are capped at MAX_GOALS', async () => {
+      await test.db.insert(analyticsGoals).values(Array.from({ length: MAX_GOALS }, (_, index) => ({ name: `goal-${index}` })))
+      await expect(createAnalyticsGoal(ctx(), { name: 'one-more' })).rejects.toMatchObject({ code: 'VALIDATION', message: `At most ${MAX_GOALS} goals` })
+    })
+
+    it('count per day and page, refuse names not defined and keep nothing about who', async () => {
+      await createAnalyticsGoal(ctx(), { name: 'contact-sent' })
+      await createAnalyticsGoal(ctx(), { name: 'get-started' })
+      await reach('get-started', '/')
+      await reach('get-started', '/?utm_source=x')
+      await reach('get-started', '/developers/')
+      await reach('contact-sent', '/contact', day2)
+      await reach('get-started', '/', day2)
+      await expect(reach('made-up', '/')).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      // Ignored like a page view: bots, no browser, another origin, the site's own tools.
+      await reach('get-started', '/', day1, { userAgent: 'Mozilla/5.0 (compatible; Googlebot/2.1)' })
+      await reach('get-started', '/', day1, { userAgent: null })
+      await reach('get-started', '/', day1, { origin: 'https://evil.example' })
+      await reach('get-started', '/preview/x')
+
+      const report = await getAnalytics(ctx('editor'), { days: 7 }, day2)
+      expect(report.goals).toEqual([
+        { name: 'contact-sent', count: 1, daily: [0, 0, 0, 0, 0, 0, 1], pages: [{ path: '/contact', count: 1 }] },
+        { name: 'get-started', count: 4, daily: [0, 0, 0, 0, 0, 3, 1], pages: [{ path: '/', count: 3 }, { path: '/developers', count: 1 }] }
+      ])
+      // A goal is not a page view.
+      expect(report.totals.views).toBe(0)
+      expect(Object.keys((await test.db.select().from(analyticsGoalsDaily))[0]!).sort()).toEqual(['count', 'day', 'goal', 'path', 'site'])
+
+      // Deleting a goal deletes its counts; the site's calls with its name are refused from then on.
+      await deleteAnalyticsGoal(ctx(), 'get-started')
+      expect((await getAnalytics(ctx(), { days: 7 }, day2)).goals.map(goal => goal.name)).toEqual(['contact-sent'])
+      expect(await test.db.select().from(analyticsGoalsDaily).where(eq(analyticsGoalsDaily.goal, 'get-started'))).toEqual([])
+      await expect(reach('get-started', '/')).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    })
+
+    it('count only paths the site has, once it knows them', async () => {
+      await createAnalyticsGoal(ctx(), { name: 'get-started' })
+      await test.db.insert(tables.publicPaths).values([{ key: 'home:nl', path: '/' }])
+      await reach('get-started', '/')
+      await reach('get-started', '/made-up-by-a-script')
+      expect((await getAnalytics(ctx(), { days: 7 }, day1)).goals[0]!.pages).toEqual([{ path: '/', count: 1 }])
+    })
+
+    it('count for another site only from its address, apart from SHADE’s own, and go with the site', async () => {
+      await createAnalyticsGoal(ctx(), { name: 'copied-command' })
+      const docs = await createAnalyticsSite(ctx(), { name: 'Docs', address: 'https://docs.example.org' })
+      await reach('copied-command', '/install', day1, { site: docs.key, origin: 'https://docs.example.org' })
+      await reach('copied-command', '/install', day1, { site: docs.key, origin: 'https://evil.example' })
+      await reach('copied-command', '/install', day1, { site: docs.key })
+      expect((await getAnalytics(ctx(), { days: 7, site: docs.id }, day1)).goals[0]).toMatchObject({ count: 1, pages: [{ path: '/install', count: 1 }] })
+      expect((await getAnalytics(ctx(), { days: 7 }, day1)).goals[0]!.count).toBe(0)
+      await deleteAnalyticsSite(ctx(), docs.id)
+      expect(await test.db.select().from(analyticsGoalsDaily)).toEqual([])
+    })
+
+    it('keep a day’s goal and page pairs bounded, folding the rest into the goal’s (other) page', async () => {
+      await createAnalyticsGoal(ctx(), { name: 'get-started' })
+      await test.db.insert(analyticsGoalsDaily).values(Array.from({ length: MAX_GOAL_PAGES_PER_DAY }, (_, index) => ({ day: '2026-10-12', goal: 'get-started', path: `/p${index}`, count: 1 })))
+      await reach('get-started', '/forged-1')
+      await reach('get-started', '/forged-2')
+      await reach('get-started', '/p0')
+      const rows = await test.db.select().from(analyticsGoalsDaily)
+      expect(rows).toHaveLength(MAX_GOAL_PAGES_PER_DAY + 1)
+      expect(rows.find(row => row.path === OTHER)).toMatchObject({ count: 2 })
+      expect(rows.find(row => row.path === '/p0')).toMatchObject({ count: 2 })
+      // The goal's total still adds up; its pages are the top 10.
+      const [goal] = (await getAnalytics(ctx(), { days: 7 }, day1)).goals
+      expect(goal!.count).toBe(MAX_GOAL_PAGES_PER_DAY + 3)
+      expect(goal!.pages).toHaveLength(10)
+      expect(goal!.pages.slice(0, 2)).toEqual(expect.arrayContaining([{ path: OTHER, count: 2 }, { path: '/p0', count: 2 }]))
+    })
+
+    describe('the public event route', () => {
+      const route = routes.find(candidate => candidate.path === '/event')!
+      const post = (body: unknown) => route.handler(ctx(null), { params: {}, query: {}, body, headers: { 'user-agent': FIREFOX }, ip: '203.0.113.1' })
+
+      it('is rate-limited like the hit route', () => {
+        expect(route.rateLimit).toEqual(routes.find(candidate => candidate.path === '/hit')!.rateLimit)
+      })
+
+      it('refuses a malformed body and a goal not defined, and answers 204 for one that is', async () => {
+        await createAnalyticsGoal(ctx(), { name: 'get-started' })
+        for (const body of [undefined, 'not json', { goal: 'get-started' }, { goal: 'Get Started', path: '/' }, { goal: 'get-started', path: 'x'.repeat(501) }]) {
+          await expect(post(body)).rejects.toMatchObject({ code: 'VALIDATION' })
+        }
+        await expect(post({ goal: 'made-up', path: '/' })).rejects.toMatchObject({ code: 'NOT_FOUND' })
+        expect(await post({ goal: 'get-started', path: '/' })).toMatchObject({ status: 204 })
+        expect((await getAnalytics(ctx(), { days: 7 })).goals[0]!.count).toBe(1)
+      })
+    })
+  })
+
   it('sends nothing from a script tag without a site key', () => {
     expect(SCRIPT).toContain('if (!site) return')
   })
@@ -219,9 +329,11 @@ describe.skipIf(!TEST_DATABASE_URL)('analytics', () => {
     it('deletes counts and referrers before the converted date', async () => {
       await test.db.insert(analyticsDaily).values([{ day: '2026-10-13', path: '', views: 1 }, { day: '2026-10-14', path: '', views: 1 }])
       await test.db.insert(analyticsReferrers).values([{ day: '2026-10-13', host: 'a.example', views: 1 }, { day: '2026-10-14', host: 'a.example', views: 1 }])
-      expect(await purge('counts')).toBe(2)
+      await test.db.insert(analyticsGoalsDaily).values([{ day: '2026-10-13', goal: 'g', path: '/', count: 1 }, { day: '2026-10-14', goal: 'g', path: '/', count: 1 }])
+      expect(await purge('counts')).toBe(3)
       expect((await test.db.select().from(analyticsDaily)).map(row => row.day)).toEqual(['2026-10-14'])
       expect((await test.db.select().from(analyticsReferrers)).map(row => row.day)).toEqual(['2026-10-14'])
+      expect((await test.db.select().from(analyticsGoalsDaily)).map(row => row.day)).toEqual(['2026-10-14'])
     })
   })
 })

@@ -74,10 +74,44 @@ test('counts the page views of another registered site', async ({ page }) => {
   await expect(page.getByTestId('analytics-pages')).toContainText('/products')
 })
 
+/*
+ * Goals (AN1): defined on the Goals card, sent by the site, refused when not defined.
+ */
+test('counts a goal the admin defined, and refuses one it did not', async ({ page }) => {
+  const goal = `goal-${Date.now()}`
+  const send = (name: string) => page.request.post('/api/v1/user/analytics/event', {
+    headers: { 'content-type': 'text/plain', 'user-agent': BROWSER },
+    data: JSON.stringify({ goal: name, path: '/contact' })
+  })
+  expect((await send(goal)).status()).toBe(404)
+
+  await page.goto('/plugins/analytics/analytics')
+  const card = page.getByTestId('analytics-goals')
+  await card.getByRole('button', { name: 'Add a goal' }).click()
+  await card.getByLabel('Name').fill(goal)
+  await card.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(card.getByTestId(`analytics-goal-${goal}`)).toHaveText('0')
+
+  expect((await send(goal)).status()).toBe(204)
+  expect((await send(goal)).status()).toBe(204)
+  await page.reload()
+  await expect(card.getByTestId(`analytics-goal-${goal}`)).toHaveText('2')
+  const row = card.locator('li', { hasText: goal })
+  await row.getByText('Pages and days').click()
+  await expect(row.getByRole('table', { name: `Pages where ${goal} was reached` })).toContainText('/contact')
+  await expect(row.getByRole('table', { name: `Days on which ${goal} was reached` }).getByRole('row')).toHaveCount(2)
+
+  // Stopping it deletes its counts; the site's calls are refused again.
+  await row.getByRole('button', { name: `Stop counting ${goal}` }).click()
+  await page.getByRole('button', { name: 'Stop and delete' }).click()
+  await expect(card.getByTestId(`analytics-goal-${goal}`)).toHaveCount(0)
+  expect((await send(goal)).status()).toBe(404)
+})
+
 test('lists its retention periods with SHADE’s, the visitors’ fixed at one day', async ({ page }) => {
   await page.goto('/settings')
   await expect(page.getByRole('spinbutton', { name: 'Analytics: recognising a visitor' })).toBeDisabled()
-  await expect(page.getByRole('spinbutton', { name: 'Analytics: page views and referrers per day' })).toHaveValue('730')
+  await expect(page.getByRole('spinbutton', { name: 'Analytics: page views, referrers and goals per day' })).toHaveValue('730')
 })
 
 test('counts nothing while switched off, and its screen goes', async ({ page }) => {

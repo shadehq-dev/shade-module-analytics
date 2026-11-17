@@ -54,3 +54,25 @@ export const analyticsReferrers = pgTable('analytics_referrers', {
   primaryKey({ columns: [t.site, t.day, t.host] }),
   index('analytics_referrers_day_idx').on(t.day)
 ])
+
+/**
+ * The goals a site may report (AN1): defined by an admin, so a site cannot fill the counts with names of its own. Shared
+ * by SHADE's own site and the other sites; their counts are kept apart.
+ */
+export const analyticsGoals = pgTable('analytics_goals', {
+  name: text('name').primaryKey(),
+  createdBy: teamMemberReference('created_by'),
+  createdAt: createdAt()
+})
+
+/** How often a goal was reached per day and page. Counts only: nothing about who reached it. `site` `''` is SHADE's own. */
+export const analyticsGoalsDaily = pgTable('analytics_goals_daily', {
+  site: text('site').notNull().default(''),
+  day: date('day').notNull(),
+  goal: text('goal').notNull(),
+  path: text('path').notNull(),
+  count: integer('count').notNull().default(0)
+}, t => [
+  primaryKey({ columns: [t.site, t.day, t.goal, t.path] }),
+  index('analytics_goals_daily_day_idx').on(t.day)
+])

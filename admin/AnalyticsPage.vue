@@ -46,6 +46,35 @@ async function removeSite(item: AnalyticsSite) {
     toast.add({ title: t('analytics.sites.removeFailed'), description: apiErrorMessage(failure), color: 'error' })
   }
 }
+// Goals (AN1): defined here, sent by the sites; the report holds every goal with its counts.
+const addingGoal = ref(false)
+const newGoal = ref('')
+async function addGoal() {
+  try {
+    const created = await $fetch<{ name: string }>('/api/plugins/analytics/goals', { method: 'POST', body: { name: newGoal.value } })
+    addingGoal.value = false
+    newGoal.value = ''
+    await refresh()
+    toast.add({ title: t('analytics.goals.added', { name: created.name }), color: 'success' })
+  } catch (failure) {
+    toast.add({ title: t('analytics.goals.addFailed'), description: apiErrorMessage(failure), color: 'error' })
+  }
+}
+async function removeGoal(name: string) {
+  const ok = await confirm({ title: t('analytics.goals.removeTitle', { name }), description: t('analytics.goals.removeDescription'), confirmLabel: t('analytics.goals.delete'), danger: true })
+  if (!ok) return
+  try {
+    await $fetch(`/api/plugins/analytics/goals/${encodeURIComponent(name)}`, { method: 'DELETE' })
+    await refresh()
+    toast.add({ title: t('analytics.goals.removed', { name }), color: 'success' })
+  } catch (failure) {
+    toast.add({ title: t('analytics.goals.removeFailed'), description: apiErrorMessage(failure), color: 'error' })
+  }
+}
+/** A goal's days with a count, newest first: the days without one would only repeat zeros. */
+const goalDays = (goal: AnalyticsReport['goals'][number]) =>
+  report.value!.daily.map((row, index) => ({ day: row.day, count: goal.daily[index] ?? 0 })).filter(row => row.count > 0).reverse()
+
 async function copy(text: string) {
   try {
     await navigator.clipboard.writeText(text)
@@ -221,6 +250,111 @@ const periods = computed(() => [7, 30, 90].map(value => ({ label: t('analytics.d
             </p>
           </section>
         </div>
+
+        <!-- Goals (AN1): what visitors did on a page, by a name defined here; the site sends it. -->
+        <UPageCard
+          :title="t('analytics.goals.title')"
+          :description="t('analytics.goals.intro')"
+          variant="subtle"
+          data-testid="analytics-goals"
+        >
+          <ul v-if="report.goals.length" class="flex flex-col">
+            <li v-for="goal in report.goals" :key="goal.name" class="flex flex-col gap-1 border-t border-default py-2 first:border-0 first:pt-0">
+              <div class="flex items-center gap-2 text-sm">
+                <span class="min-w-0 truncate font-mono" :title="goal.name">{{ goal.name }}</span>
+                <span class="ms-auto" :data-testid="`analytics-goal-${goal.name}`">{{ number(goal.count) }}</span>
+                <UButton
+                  v-if="can('settings.update')"
+                  color="neutral"
+                  variant="ghost"
+                  size="sm"
+                  icon="i-lucide-trash-2"
+                  :aria-label="t('analytics.goals.remove', { name: goal.name })"
+                  :title="t('analytics.goals.remove', { name: goal.name })"
+                  @click="removeGoal(goal.name)"
+                />
+              </div>
+              <details v-if="goal.count" class="text-sm">
+                <summary class="cursor-pointer text-muted">
+                  {{ t('analytics.goals.details') }}
+                </summary>
+                <div class="mt-2 grid gap-4 sm:grid-cols-2">
+                  <table class="w-full table-fixed text-sm">
+                    <caption class="sr-only">
+                      {{ t('analytics.goals.pagesCaption', { name: goal.name }) }}
+                    </caption>
+                    <thead class="text-left text-muted">
+                      <tr>
+                        <th scope="col" class="py-1 font-normal">
+                          {{ t('analytics.page') }}
+                        </th>
+                        <th scope="col" class="w-20 py-1 text-right font-normal">
+                          {{ t('analytics.goals.times') }}
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr v-for="row in goal.pages" :key="row.path" class="border-t border-default">
+                        <td class="truncate py-1 font-mono" :title="row.path">
+                          {{ row.path }}
+                        </td>
+                        <td class="py-1 text-right">
+                          {{ number(row.count) }}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                  <table class="w-full text-sm">
+                    <caption class="sr-only">
+                      {{ t('analytics.goals.daysCaption', { name: goal.name }) }}
+                    </caption>
+                    <thead class="text-left text-muted">
+                      <tr>
+                        <th scope="col" class="py-1 font-normal">
+                          {{ t('analytics.dailyTable.day') }}
+                        </th>
+                        <th scope="col" class="w-20 py-1 text-right font-normal">
+                          {{ t('analytics.goals.times') }}
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr v-for="row in goalDays(goal)" :key="row.day" class="border-t border-default">
+                        <th scope="row" class="py-1 text-left font-normal">
+                          {{ dayLabel(row.day) }}
+                        </th>
+                        <td class="py-1 text-right">
+                          {{ number(row.count) }}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </details>
+            </li>
+          </ul>
+          <p v-else class="text-sm text-muted">
+            {{ t('analytics.goals.none') }}
+          </p>
+          <form v-if="addingGoal" class="flex flex-col gap-3 sm:flex-row sm:items-end" @submit.prevent="addGoal">
+            <UFormField :label="t('analytics.goals.name')" :help="t('analytics.goals.nameHelp')" name="goal" class="flex-1">
+              <UInput v-model="newGoal" placeholder="get-started" class="w-full font-mono" />
+            </UFormField>
+            <div class="flex gap-2">
+              <UButton color="neutral" variant="ghost" :label="t('analytics.sites.cancel')" @click="addingGoal = false" />
+              <UButton type="submit" :label="t('analytics.sites.add')" />
+            </div>
+          </form>
+          <UButton
+            v-else-if="can('settings.update')"
+            class="self-start"
+            color="neutral"
+            variant="outline"
+            icon="i-lucide-plus"
+            :label="t('analytics.goals.new')"
+            @click="addingGoal = true"
+          />
+        </UPageCard>
 
         <!-- Other sites (decision 0018): counted with a script tag, only from their own address. -->
         <UPageCard

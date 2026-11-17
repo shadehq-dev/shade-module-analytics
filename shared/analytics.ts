@@ -17,6 +17,23 @@ export const AnalyticsHit = z.object({
 })
 export type AnalyticsHit = z.infer<typeof AnalyticsHit>
 
+/** A goal's name: what a site sends when it happens (`get-started`, `contact-sent`). Lower case, digits and dashes. */
+export const GoalName = z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/, { message: 'Use lower case letters, digits and dashes, at most 40' })
+
+/** What a site sends when a goal is reached on one of its pages. Untrusted. */
+export const AnalyticsEvent = z.object({
+  /** One of the goals the admin defined; others are refused. */
+  goal: GoalName,
+  /** The path of the page it happened on, without query or fragment. */
+  path: z.string().max(500),
+  /** Another site's key (decision 0018); SHADE's own site sends none. */
+  site: z.string().max(64).optional()
+})
+export type AnalyticsEvent = z.infer<typeof AnalyticsEvent>
+
+export const CreateAnalyticsGoalInput = z.object({ name: GoalName })
+export type CreateAnalyticsGoalInput = z.infer<typeof CreateAnalyticsGoalInput>
+
 export const AnalyticsQuery = z.object({
   /** How many days back, today included. */
   days: z.coerce.number().int().refine(days => [7, 30, 90].includes(days), 'One of 7, 30 or 90').default(30),
@@ -52,4 +69,9 @@ export interface AnalyticsReport {
   daily: { day: string, views: number, visitors: number }[]
   pages: { path: string, views: number, visitors: number }[]
   referrers: { host: string, views: number }[]
+  /**
+   * Every goal the admin defined, by name, zeros included: how often it was reached in the period, per day (aligned
+   * with `daily`) and on which pages (top 10).
+   */
+  goals: { name: string, count: number, daily: number[], pages: { path: string, count: number }[] }[]
 }

@@ -50,10 +50,30 @@
       "removeFailed": "De site kon niet worden verwijderd",
       "cancel": "Annuleren"
     },
+    "goals": {
+      "title": "Doelen",
+      "intro": "Hoe vaak bezoekers iets deden dat ertoe doet op een pagina, zoals op “Aan de slag” klikken of het contactformulier versturen. Voeg hier een doel toe en laat de site de naam ervan sturen als het gebeurt. Namen die hier niet staan, worden geweigerd. Alleen het aantal per dag en pagina wordt bewaard, niets over wie.",
+      "none": "Nog geen doelen.",
+      "new": "Doel toevoegen",
+      "name": "Naam",
+      "nameHelp": "Wat de site stuurt: kleine letters, cijfers en streepjes, zoals contact-sent.",
+      "added": "{name} wordt geteld",
+      "addFailed": "Kon het doel niet toevoegen",
+      "remove": "Stoppen met tellen van {name}",
+      "removeTitle": "Stoppen met tellen van {name}?",
+      "removeDescription": "De tellingen worden verwijderd, van elke site. Aanroepen van de site met deze naam worden daarna geweigerd.",
+      "delete": "Stoppen en verwijderen",
+      "removed": "{name} verwijderd",
+      "removeFailed": "Het doel kon niet worden verwijderd",
+      "details": "Pagina's en dagen",
+      "times": "keer",
+      "pagesCaption": "Pagina's waarop {name} werd bereikt",
+      "daysCaption": "Dagen waarop {name} werd bereikt"
+    },
     "retention": {
       "visitors": "Statistieken: een bezoeker herkennen",
       "visitorsHelp": "Bezoekers worden maar één dag herkend; de dag erna is er niets meer dat bezoeken aan hen koppelt.",
-      "counts": "Statistieken: paginaweergaven en verwijzers per dag",
+      "counts": "Statistieken: paginaweergaven, verwijzers en doelen per dag",
       "countsHelp": "Alleen tellingen, geen bezoekers. Gerekend vanaf de dag zelf."
     },
     "widgets": {

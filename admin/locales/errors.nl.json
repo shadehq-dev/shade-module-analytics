@@ -1,5 +1,10 @@
 {
+  "At most 50 goals": "Hooguit 50 doelen",
+  "Goal not found": "Doel niet gevonden",
   "Site not found": "Site niet gevonden",
+  "This goal is counted already": "Dit doel wordt al geteld",
   "This site is counted already": "Deze site wordt al geteld",
+  "Unknown goal": "Onbekend doel",
+  "Use lower case letters, digits and dashes, at most 40": "Gebruik kleine letters, cijfers en streepjes, hooguit 40",
   "Use an address such as https://www.example.com": "Gebruik een adres zoals https://www.example.com"
 }

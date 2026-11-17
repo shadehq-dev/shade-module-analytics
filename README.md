@@ -19,11 +19,19 @@ repository keeps that folder's history; earlier history is in SHADE's repository
   a few. A hit for a registered site that is deleted at that moment leaves no counts behind.
 - **Other sites**: registered on the Analytics screen with their address, they get a script tag
   (`GET /api/v1/user/analytics/script.js`, loadable from other origins); only views sent from that address count.
+- **Goals**: names an admin defines on the screen (at most 50; lower case letters, digits and dashes, such as
+  `contact-sent`). A site reports one with `POST /api/v1/user/analytics/event` and `{ goal, path, site? }` (sent like
+  a page view: a beacon as text; rate-limited like `/hit`). A name not defined is refused (404), a malformed body too
+  (400), so a site cannot fill the table with names of its own; otherwise it answers 204 and counts by the same rules
+  as a page view (bots, other origins, paths the site lacks ignored). Only a count per site, day, goal and page is
+  kept, with no hash: nothing about who. Per site and day at most 2,000 goal and page pairs; the rest counts on the
+  goal's `(other)` page. Deleting a goal deletes its counts.
 - **The screen**: *Analytics* in the admin (`/plugins/analytics/analytics`): views, visitors per day (a chart, and the
-  same as a table), the most visited pages and where visitors came from, over 7, 30 or 90 days. Reading needs `content.read`, adding or removing
-  sites `settings.update`.
-- **Retention**: a day's visitor hashes are deleted the next day (fixed); counts are kept 730 days by default (at
-  least 90), set under *Settings → Data retention*.
+  same as a table), the most visited pages and where visitors came from, and the Goals card (each goal's count, its
+  top 10 pages and its days), over 7, 30 or 90 days. Reading needs `content.read`, adding or removing sites and goals
+  `settings.update`.
+- **Retention**: a day's visitor hashes are deleted the next day (fixed); counts (goals included) are kept 730 days by
+  default (at least 90), set under *Settings → Data retention*.
 - **Switching off** stops counting and removes the script from the site with its next build; the counts stay.
 
 ## Working on it
@@ -68,26 +76,31 @@ What [Analytics (plugin)](https://docs.shadehq.dev/guide/plugins/analytics) in t
 ### Code
 
 - Paths are from this repository's root.
-  - `plugin.ts`: manifest (its four tables and migrations, routes, admin page and sidebar entry with `content.read`,
+  - `plugin.ts`: manifest (its six tables and migrations, routes, admin page and sidebar entry with `content.read`,
     retention kinds `visitors` (fixed, one day) and `counts` (730 days, at least 90)). No permissions of its own, no
     `personalData` part: counts, plus the daily hash (pseudonymous, kept for one day at most, not linked to an account).
     Consent (SHADE decision 0018 point 7): exempt, with the category `statistics` (gating its head part) applying
     while the setting `askConsent` (a toggle, off by default) is on, through `consent.askWhen`; the
     `onPluginSettings` hook asks for a rebuild when that setting changes, as the plugin itself (SHADE delivers the
     hook on its worker, decision 0051), so `uses` lists `rebuild.request`.
-  - `shared/analytics.ts`: `AnalyticsHit` (`{ path, referrer?, site? }`), `AnalyticsQuery` (`days` 7/30/90,
-    default 30; `site`), `CreateAnalyticsSiteInput`, `AnalyticsReport`, `AnalyticsSite`.
+  - `shared/analytics.ts`: `AnalyticsHit` (`{ path, referrer?, site? }`), `AnalyticsEvent` (`{ goal, path, site? }`),
+    `GoalName`, `AnalyticsQuery` (`days` 7/30/90, default 30; `site`), `CreateAnalyticsSiteInput`,
+    `CreateAnalyticsGoalInput`, `AnalyticsReport` (with `goals`: each defined goal's count, counts per day and top 10
+    pages), `AnalyticsSite`.
   - `server/analytics.ts`: `recordHit(ctx, hit, { ip, userAgent, origin? }, now?)` (public, no permission check,
-    needs `ctx.vault`), `getAnalytics(ctx, query, now?)`, `listAnalyticsSites`, `createAnalyticsSite`,
-    `deleteAnalyticsSite` (counts deleted too). Counting runs while the plugin is on: its routes and head part go
-    with its switch.
+    needs `ctx.vault`), `recordEvent(ctx, event, { userAgent, origin? }, now?)` (public, NOT_FOUND for a goal not
+    defined), both counting where `sourceOf` says (the site, the path, the origin check); `getAnalytics(ctx, query,
+    now?)`, `listAnalyticsSites`, `createAnalyticsSite`, `deleteAnalyticsSite` (counts deleted too),
+    `createAnalyticsGoal` (`MAX_GOALS`), `deleteAnalyticsGoal` (its counts deleted too). Counting runs while the plugin
+    is on: its routes and head part go with its switch.
   - `server/analytics.sql.ts`: tables `analytics_sites`, `analytics_daily` (key site + day + path; path `''` is the
     whole site, site `''` SHADE's own), `analytics_seen` (key site + day + hash + path), `analytics_referrers` (key
-    site + day + host, index on day). Migration `migrations/0000_analytics.sql`, tracked in
+    site + day + host, index on day), `analytics_goals` (key name), `analytics_goals_daily` (key site + day + goal +
+    path, index on day). Migrations `migrations/0000_analytics.sql` and `0001_goals.sql`, tracked in
     `__drizzle_migrations_analytics`.
-  - `server/routes.ts`: `POST /hit` and `GET /script.js` (public, at `/api/v1/user/analytics/…`; the script with
-    `crossOrigin: true`), `GET /report`, `GET`/`POST /sites`, `DELETE /sites/:id` (session, at
-    `/api/plugins/analytics/…`). `server/script.ts`: the script other sites include.
+  - `server/routes.ts`: `POST /hit`, `POST /event` and `GET /script.js` (public, at `/api/v1/user/analytics/…`; the
+    script with `crossOrigin: true`), `GET /report`, `GET`/`POST /sites`, `DELETE /sites/:id`, `POST /goals`,
+    `DELETE /goals/:name` (session, at `/api/plugins/analytics/…`). `server/script.ts`: the script other sites include.
   - `site/Head.astro` and `site/index.ts`: the head part (`SiteHeadProps`), a beacon to the hit route, not in previews.
   - `admin/AnalyticsPage.vue` and `admin/locales/{en,nl,errors.nl}.json`.
 - In SHADE: nothing of it. Core dropped the tables it had (and the old `service_settings` row) when analytics left; the plugin's own
@@ -103,12 +116,18 @@ What [Analytics (plugin)](https://docs.shadehq.dev/guide/plugins/analytics) in t
   counts only from its origin, apart from the own site's counts, and is deleted with its counts, also those of a hit
   counted while it is deleted (a site id that is no UUID is NOT_FOUND); the own site's hits count only from its origin; a full day folds new paths and referrer hosts into
   `(other)`; the hit route answers 204 and stores nothing for a malformed or oversized body or no user agent; both
-  retention purges, in the site's time zone. The script tag without `data-site` sends nothing.
+  retention purges, in the site's time zone (goal counts included). The script tag without `data-site` sends nothing.
+  Goals: defined by admins only, in the name's format, once, at most `MAX_GOALS`; counted per day and page, a name
+  not defined refused, bots, other origins, the site's tools and paths it lacks ignored, nothing but the count kept;
+  deleting a goal deletes its counts; another site's goals count only from its origin and go with the site; a full
+  day folds new pages into the goal's `(other)`; the event route refuses a malformed body (400) and an unknown goal
+  (404), and is rate-limited like `/hit`.
 - `test/plugin.test.ts`: the manifest passes the loader's checks; its texts in English and Dutch; exempt, with the
   `statistics` category, its head gate, `askWhen` and the `askConsent` toggle.
 - `test/server/analytics.test.ts` also: `askWhen` follows `askConsent`, and changing it asks for a rebuild.
 - `e2e/analytics.spec.ts` (SHADE's test instance with the plugin installed): a hit shown on the screen over 90 days
-  with its referrer; another site added, its script loadable cross-origin, a hit from its origin counted and one from
+  with its referrer; a goal added on the Goals card, counted with its page and day, refused before it is defined and
+  after it is stopped; another site added, its script loadable cross-origin, a hit from its origin counted and one from
   elsewhere not; its retention periods on the Settings screen; switched off, the hit route and the screen are gone;
   other sites that fail to load show an error with a retry (not an empty list), and a refused copy says so.
 - `e2e/site/analytics.spec.ts` (SHADE's built site with the plugin on): the head part sends the beacon, sets no
