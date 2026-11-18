@@ -3,7 +3,7 @@ import { and, asc, count, desc, eq, gte, lte, ne, sql } from 'drizzle-orm'
 import * as z from 'zod'
 import { COUNTRY_DATA } from './countries.data.ts'
 import { countryOf } from './countries.ts'
-import { addDays, assertCan, conflict, type DbOrTx, localParts, notFound, parseInput, isSitePath, readSiteSettings, recordAudit, type ServiceContext, teamMemberIdOf, validation } from '@shadestack/plugin-sdk/server'
+import { addDays, assertCan, conflict, type DbOrTx, localParts, notFound, parseInput, isSitePath, readSiteSettings, recordAudit, type ServiceContext, teamMemberIdOf, userApiUrl, validation } from '@shadestack/plugin-sdk/server'
 import { AnalyticsEvent, AnalyticsHit, AnalyticsQuery, PagePathsQuery, CreateAnalyticsGoalInput, CreateAnalyticsSiteInput, type AnalyticsReport, type AnalyticsSite } from '../shared/analytics.ts'
 import { analyticsBreakdowns, analyticsCampaigns, analyticsDaily, analyticsGoals, analyticsGoalsDaily, analyticsPaths, analyticsReferrers, analyticsSeen, analyticsSites } from './analytics.sql.ts'
 
@@ -402,8 +402,8 @@ export async function getPagePaths(ctx: ServiceContext, query: z.input<typeof Pa
 
 type SiteRow = typeof analyticsSites.$inferSelect
 
-function siteOf(row: SiteRow, apiUrl: string | undefined): AnalyticsSite {
-  const script = `${(apiUrl ?? '').replace(/\/+$/, '')}/api/v1/user/analytics/script.js`
+function siteOf(ctx: ServiceContext, row: SiteRow): AnalyticsSite {
+  const script = userApiUrl(ctx, 'analytics', 'script.js') ?? '/api/v1/user/analytics/script.js'
   return {
     id: row.id,
     name: row.name,
@@ -419,7 +419,7 @@ function siteOf(row: SiteRow, apiUrl: string | undefined): AnalyticsSite {
 export async function listAnalyticsSites(ctx: ServiceContext): Promise<AnalyticsSite[]> {
   assertCan(ctx.actor, 'content.read')
   const rows = await ctx.db.select().from(analyticsSites).orderBy(asc(analyticsSites.name))
-  return rows.map(row => siteOf(row, ctx.apiUrl))
+  return rows.map(row => siteOf(ctx, row))
 }
 
 /**
@@ -437,7 +437,7 @@ export async function createAnalyticsSite(ctx: ServiceContext, input: z.input<ty
     await recordAudit(tx, ctx, { action: 'settings.update', targetType: 'analytics_site', targetId: created!.id, summary: `Started counting page views of ${name} (${origin})` })
     return created!
   })
-  return siteOf(row, ctx.apiUrl)
+  return siteOf(ctx, row)
 }
 
 /** Stops counting a site and deletes its counts. Permission `settings.update`. NOT_FOUND. Audit `settings.update`. */

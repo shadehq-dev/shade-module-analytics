@@ -1,4 +1,4 @@
-import type { PluginMcpTool, ServiceContext } from '@shadestack/plugin-sdk/server'
+import { defineMcpTool, type PluginMcpTool, type PluginMcpToolSpec } from '@shadestack/plugin-sdk/server'
 import * as z from 'zod'
 import { getAnalytics, getPagePaths, listAnalyticsSites } from './analytics.ts'
 
@@ -15,10 +15,8 @@ const Period = {
 }
 
 /** A tool, safe for the AI and read-only (core checks its action at load and before each call). */
-function tool<I extends z.ZodObject>(spec: { name: string, description: string, input: I, handler: (ctx: ServiceContext, input: z.output<I>) => Promise<unknown> }): PluginMcpTool {
-  // Kept: core parses the input with `spec.input` before it calls the handler, which TypeScript can't relate to the
-  // SDK's one handler type for every tool.
-  return { spec: { ...spec, action: 'analytics.read', readOnly: true } as unknown as PluginMcpTool['spec'], exposure: 'safe-for-ai' }
+function tool<I extends z.ZodObject>(spec: Omit<PluginMcpToolSpec<I>, 'action' | 'readOnly'>): PluginMcpTool {
+  return defineMcpTool({ ...spec, action: 'analytics.read', readOnly: true })
 }
 
 export const analyticsTools: PluginMcpTool[] = [
