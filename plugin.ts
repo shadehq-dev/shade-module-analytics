@@ -30,9 +30,9 @@ export default definePlugin({
     exempt: { reason: 'Counts page views on this instance only: no cookies, no IP address or browser string kept, a visitor recognised for one day.' },
     categories: [{
       key: 'statistics',
-      label: { nl: 'Bezoekersstatistieken', en: 'Visitor statistics' },
-      description: { nl: 'Tellen welke pagina\'s bezocht worden.', en: 'Counting which pages are visited.' },
-      purpose: { nl: 'Zien welke pagina\'s gelezen worden, zonder cookies; je wordt hooguit één dag herkend.', en: 'See which pages are read, without cookies; you are recognised for one day at most.' }
+      label: 'consent.statistics.label',
+      description: 'consent.statistics.description',
+      purpose: 'consent.statistics.purpose'
     }],
     head: 'statistics',
     askWhen: async ctx => (await getPluginSettings<{ askConsent?: boolean }>(ctx, 'analytics')).askConsent === true

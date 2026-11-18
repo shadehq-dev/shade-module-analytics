@@ -134,7 +134,7 @@ What [Analytics (plugin)](https://docs.shadehq.dev/guide/plugins/analytics) in t
     day) in `0002_campaigns.sql`; `analytics_paths` (columns `from_path`, `to_path`; key site + day + from + to, index
     on day) in `0003_paths.sql`. `campaignOf` in `server/analytics.ts` cleans a hit's `utm`; `countedPath` says how a
     path counts (hits and the page a view came from), `previousPage` reads the latter from the referrer;
-    `primaryLanguage` and `countBreakdown` count AN5's breakdowns in `analytics_breakdowns` (`0004_breakdowns.sql`).
+    SHADE's `primaryLanguage` and `countBreakdown` count AN5's breakdowns in `analytics_breakdowns` (`0004_breakdowns.sql`).
   - `server/mcp.ts`: `analyticsTools`, three `safe-for-ai` read-only tools gated by `analytics.read`:
     `analytics_summary` (the report without goals and paths, top 10 pages, and the registered sites),
     `analytics_goals` and `analytics_paths` (`getPagePaths` in `server/analytics.ts`: at most 50 pairs, optionally
@@ -206,9 +206,9 @@ Facts the guide used to give, kept here for developers.
   API>/api/v1/user/analytics/hit` with `{ path: location.pathname, referrer: document.referrer, utm? }` as plain text (so no
   CORS preflight); the user API address comes from the `shade-user-api` meta tag.
 - A visitor's daily hash is HMAC-SHA256 (key derived from `APP_SECRET`, via the vault, `shade/kernel/vault.ts`) of
-  `analytics | site | day | IP | user agent`. Ignored hits still answer 204: no user agent, or a user agent matching `bot`,
+  `analytics | site | day | IP | user agent`. Ignored hits still answer 204: no user agent, or a bot by SHADE's `isBot` (a user agent matching `bot`,
   `crawl`, `spider`, `slurp`, `preview`, `monitor`, `headless`, `lighthouse`, `curl`, `wget`, `python`, `httpclient`,
-  `facebookexternalhit`; paths not starting with `/`; own-site hits whose `Origin` is not `siteUrl`'s; paths not in `public_paths` (once publishing has filled it);
+  `facebookexternalhit`); paths not starting with `/`; own-site hits whose `Origin` is not `siteUrl`'s; paths not in `public_paths` (once publishing has filled it);
   `path` over 500 or `referrer` over 2000 characters. The hit route is rate-limited at 120 a minute per IP, keyed by an
   HMAC of the IP (429 over it); a period other than 7/30/90 is VALIDATION; while off the routes answer 404.
   `analytics_seen` rows of earlier days are deleted by the hourly retention job (kind `analytics.visitors`), not by a

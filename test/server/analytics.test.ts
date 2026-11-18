@@ -4,7 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { runQueuedJobs, tables, testInstance, updatePluginSettings, type TestInstance } from '@shadestack/plugin-sdk/testing'
 import analytics from '../../plugin.ts'
 import { analyticsBreakdowns, analyticsCampaigns, analyticsDaily, analyticsGoals, analyticsGoalsDaily, analyticsPaths, analyticsReferrers, analyticsSeen, analyticsSites } from '../../server/analytics.sql.ts'
-import { campaignOf, createAnalyticsGoal, createAnalyticsSite, deleteAnalyticsGoal, deleteAnalyticsSite, getAnalytics, listAnalyticsSites, MAX_BREAKDOWN_VALUES_PER_DAY, MAX_CAMPAIGNS_PER_DAY, MAX_GOAL_PAGES_PER_DAY, MAX_GOALS, MAX_PAGE_PAIRS_PER_DAY, MAX_PATHS_PER_DAY, MAX_REFERRERS_PER_DAY, OTHER, primaryLanguage, recordEvent, recordHit } from '../../server/analytics.ts'
+import { campaignOf, createAnalyticsGoal, createAnalyticsSite, deleteAnalyticsGoal, deleteAnalyticsSite, getAnalytics, listAnalyticsSites, MAX_BREAKDOWN_VALUES_PER_DAY, MAX_CAMPAIGNS_PER_DAY, MAX_GOAL_PAGES_PER_DAY, MAX_GOALS, MAX_PAGE_PAIRS_PER_DAY, MAX_PATHS_PER_DAY, MAX_REFERRERS_PER_DAY, OTHER, recordEvent, recordHit } from '../../server/analytics.ts'
 import { routes } from '../../server/routes.ts'
 import { holdLock, outcomeOf, stubIpCountries, untilWaiting } from '@shadestack/plugin-sdk/testing'
 import { COUNTRY_DATA } from '../testing/fixtures/countries.ts'
@@ -289,10 +289,6 @@ describe('analytics', () => {
   describe('devices, countries, languages and not-found pages (AN5)', () => {
     const view = (path: string, extra: { device?: 'phone' | 'tablet' | 'desktop', language?: string } = {}, client: { ip?: string, acceptLanguage?: string } = {}) =>
       recordHit(ctx(null), { path, ...extra }, { ip: client.ip ?? '203.0.113.1', userAgent: FIREFOX, acceptLanguage: client.acceptLanguage ?? null }, day1)
-
-    it('reads a language tag’s primary code', () => {
-      expect(['en-GB', 'de-DE,de;q=0.9,en;q=0.8', ' NL ', 'fil', 'x!', 'english', '', null].map(primaryLanguage)).toEqual(['en', 'de', 'nl', 'fil', '', '', '', ''])
-    })
 
     it('count each view by its device class, country and languages, apart from each other and from visitors', async () => {
       await view('/', { device: 'phone', language: 'en-GB' }, { acceptLanguage: 'de-DE,de;q=0.9' })

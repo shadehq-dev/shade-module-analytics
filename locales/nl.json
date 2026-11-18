@@ -1,0 +1,26 @@
+{
+  "starters": {
+    "props": {
+      "goal": "Doel (de naam op het Analytics-scherm)",
+      "label": "Tekst",
+      "link": "Link"
+    },
+    "countedButton": {
+      "label": "Getelde knop",
+      "description": "Een link in de vorm van een knop die bij elke klik een doel telt op het Analytics-scherm, zoals Aan de slag.",
+      "text": "Aan de slag"
+    },
+    "countedLink": {
+      "label": "Getelde link",
+      "description": "Een tekstlink die bij elke klik een doel telt op het Analytics-scherm, zoals een link naar GitHub.",
+      "text": "GitHub"
+    }
+  },
+  "consent": {
+    "statistics": {
+      "label": "Bezoekersstatistieken",
+      "description": "Tellen welke pagina's bezocht worden.",
+      "purpose": "Zien welke pagina's gelezen worden, zonder cookies; je wordt hooguit één dag herkend."
+    }
+  }
+}

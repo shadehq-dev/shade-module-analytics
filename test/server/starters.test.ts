@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { loadPlugins } from '@shadestack/plugin-sdk/testing'
 import { checkComponent } from '@shadestack/plugin-website/sdk/testing'
@@ -24,5 +25,14 @@ describe('the starter components', () => {
       expect(JSON.stringify(starter.component.tree)).toContain('"data-goal":{"kind":"binding"')
       expect(starter.component.props.goal).toMatchObject({ type: 'text', required: true, translatable: false })
     }
+  })
+
+  it('has its texts in the locale files, the same keys in each (a language is one more file)', () => {
+    const keysOf = (value: unknown, prefix = ''): string[] => typeof value === 'string' ? [prefix] : Object.entries(value as Record<string, unknown>).flatMap(([key, item]) => keysOf(item, prefix ? `${prefix}.${key}` : key))
+    const read = (language: string) => keysOf(JSON.parse(readFileSync(new URL(`../../locales/${language}.json`, import.meta.url), 'utf8'))).sort()
+    expect(read('nl')).toEqual(read('en'))
+    const used = [...JSON.stringify(STARTERS).matchAll(/"\$t":"([^"]+)"/g)].map(match => match[1]!)
+    expect(used.length).toBeGreaterThan(0)
+    expect(used.filter(key => !read('en').includes(key))).toEqual([])
   })
 })

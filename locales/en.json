@@ -1,0 +1,26 @@
+{
+  "starters": {
+    "props": {
+      "goal": "Goal (its name on the Analytics screen)",
+      "label": "Text",
+      "link": "Link"
+    },
+    "countedButton": {
+      "label": "Counted button",
+      "description": "A button-like link that counts a goal on the Analytics screen each time it is clicked, such as Get started.",
+      "text": "Get started"
+    },
+    "countedLink": {
+      "label": "Counted link",
+      "description": "A text link that counts a goal on the Analytics screen each time it is clicked, such as a link to GitHub.",
+      "text": "GitHub"
+    }
+  },
+  "consent": {
+    "statistics": {
+      "label": "Visitor statistics",
+      "description": "Counting which pages are visited.",
+      "purpose": "See which pages are read, without cookies; you are recognised for one day at most."
+    }
+  }
+}

@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { and, asc, count, desc, eq, gte, lte, ne, sql } from 'drizzle-orm'
 import * as z from 'zod'
-import { addDays, assertCan, conflict, countryOfIp, type DbOrTx, ipCountriesMonth, localParts, notFound, parseInput, isSitePath, readSiteSettings, recordAudit, type ServiceContext, teamMemberIdOf, userApiUrl, validation } from '@shadestack/plugin-sdk/server'
+import { addDays, assertCan, conflict, countryOfIp, type DbOrTx, ipCountriesMonth, isBot, localParts, notFound, parseInput, isSitePath, primaryLanguage, readSiteSettings, recordAudit, type ServiceContext, teamMemberIdOf, userApiUrl, validation } from '@shadestack/plugin-sdk/server'
 import { AnalyticsEvent, AnalyticsHit, AnalyticsQuery, PagePathsQuery, CreateAnalyticsGoalInput, CreateAnalyticsSiteInput, type AnalyticsReport, type AnalyticsSite } from '../shared/analytics.ts'
 import { analyticsBreakdowns, analyticsCampaigns, analyticsDaily, analyticsGoals, analyticsGoalsDaily, analyticsPaths, analyticsReferrers, analyticsSeen, analyticsSites } from './analytics.sql.ts'
 
@@ -47,8 +47,6 @@ export const MAX_GOALS = 50
 /** The row that holds what did not fit under the caps (not a path, not a host name). */
 export const OTHER = '(other)'
 
-const BOTS = /bot|crawl|spider|slurp|preview|monitor|headless|lighthouse|curl|wget|python|httpclient|facebookexternalhit/i
-
 type Client = { ip: string | null, userAgent: string | null, origin?: string | null, acceptLanguage?: string | null }
 
 /**
@@ -63,12 +61,6 @@ export function campaignOf(utm: AnalyticsHit['utm']): { source: string, medium: 
   }
   const found = { source: clean(utm?.source), medium: clean(utm?.medium), campaign: clean(utm?.campaign) }
   return found.source || found.medium || found.campaign ? found : null
-}
-
-/** A language tag's primary code in lower case (`en-GB` → `en`), or `''` when it isn't one. */
-export function primaryLanguage(tag: string | null | undefined): string {
-  const code = (tag ?? '').trim().split(/[-_;,]/)[0]!.toLowerCase()
-  return /^[a-z]{2,3}$/.test(code) ? code : ''
 }
 
 /**
@@ -150,7 +142,7 @@ async function previousPage(ctx: ServiceContext, referrer: string | undefined, o
  */
 export async function recordHit(ctx: ServiceContext, input: z.input<typeof AnalyticsHit>, client: Client, now = new Date()): Promise<void> {
   const hit = parseInput(AnalyticsHit, input)
-  if (!ctx.vault || !client.userAgent || BOTS.test(client.userAgent)) return
+  if (!ctx.vault || isBot(client.userAgent)) return
   const source = await sourceOf(ctx, hit, client.origin)
   if (!source) return
   const { site, path, ownHost, settings } = source
@@ -247,7 +239,7 @@ export async function recordEvent(ctx: ServiceContext, input: z.input<typeof Ana
   const event = parseInput(AnalyticsEvent, input)
   const [defined] = await ctx.db.select({ name: analyticsGoals.name }).from(analyticsGoals).where(eq(analyticsGoals.name, event.goal))
   if (!defined) throw notFound('Unknown goal')
-  if (!client.userAgent || BOTS.test(client.userAgent)) return
+  if (isBot(client.userAgent)) return
   const source = await sourceOf(ctx, event, client.origin)
   if (!source || source.missing) return
   const { site, path, settings } = source
