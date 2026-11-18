@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { AnalyticsReport } from '../shared/analytics'
-import DailyBars from './DailyBars.vue'
 
 /**
  * Visits on the dashboard (decision 0009 point 22): the site's page views and visitors over the last 7, 30 or 90 days (the
@@ -9,6 +8,7 @@ import DailyBars from './DailyBars.vue'
 const props = defineProps<{ settings: Record<string, unknown> }>()
 const { t, locale } = useI18n()
 const number = (value: number) => new Intl.NumberFormat(locale.value).format(value)
+const dayLabel = (day: string) => new Intl.DateTimeFormat(locale.value, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${day}T00:00:00Z`))
 
 const days = computed(() => {
   const chosen = Number(props.settings?.days)
@@ -48,7 +48,17 @@ const { data: report, status, error, refresh } = await useFetch<AnalyticsReport>
         </dd>
       </div>
     </dl>
-    <DailyBars v-if="report && report.totals.views > 0" :daily="report.daily" :days="days" height="h-28" />
+    <!-- The admin's BarChart (decision 0009 point 16), small and without its table: the full report has that. -->
+    <BarChart
+      v-if="report && report.totals.views > 0"
+      :items="report.daily.map(row => ({ key: row.day, label: dayLabel(row.day), value: row.views, more: { visitors: row.visitors } }))"
+      :caption="t('analytics.dailyTable.caption')"
+      :label-header="t('analytics.dailyTable.day')"
+      :value-header="t('analytics.views')"
+      :columns="[{ key: 'visitors', label: t('analytics.visitors') }]"
+      :table="false"
+      size="sm"
+    />
     <div class="mt-auto">
       <UButton
         size="sm"

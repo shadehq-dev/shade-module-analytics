@@ -13,11 +13,8 @@
     "visitors": "Bezoekers",
     "visitorsHelp": "Per dag geteld en opgeteld: wie op een andere dag terugkomt, telt opnieuw.",
     "viewsShort": "weergaven",
-    "visitorsShort": "bezoekers",
     "perDay": "Per dag",
-    "chart": "Paginaweergaven per dag over de laatste {days} dagen",
     "dailyTable": {
-      "show": "Als tabel tonen",
       "caption": "Paginaweergaven en bezoekers per dag",
       "day": "Dag"
     },
@@ -50,8 +47,6 @@
       "add": "Toevoegen",
       "added": "{name} wordt geteld",
       "addFailed": "Kon de site niet toevoegen",
-      "copy": "Kopiëren",
-      "copied": "Gekopieerd",
       "copyFailed": "Kopiëren lukte niet: selecteer de scripttag en kopieer hem zelf.",
       "remove": "Stoppen met tellen van {name}",
       "removeTitle": "Stoppen met tellen van {name}?",
@@ -61,7 +56,8 @@
       "delete": "Stoppen en verwijderen",
       "removed": "{name} verwijderd",
       "removeFailed": "De site kon niet worden verwijderd",
-      "cancel": "Annuleren"
+      "cancel": "Annuleren",
+      "snippet": "Scripttag voor {name}"
     },
     "goals": {
       "title": "Doelen",
@@ -121,6 +117,8 @@
     },
     "actions": {
       "read": "Statistieken lezen met de tools van de AI"
-    }
+    },
+    "note": "Geen cookies, geen profielen",
+    "pageVisitors": "{count} bezoekers"
   }
 }

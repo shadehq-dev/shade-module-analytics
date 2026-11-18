@@ -52,7 +52,7 @@ test('shows the campaigns page views arrived with', async ({ page }) => {
   await page.goto('/plugins/analytics/analytics')
   const row = page.getByTestId('analytics-campaigns').getByRole('listitem').filter({ hasText: campaign })
   await expect(row).toContainText('show-hn / social')
-  await expect(row.locator(':scope > span').last()).toHaveText('1')
+  await expect(row.locator('[data-slot="value"]')).toHaveText('1')
 })
 
 /*
@@ -152,7 +152,7 @@ test('counts the page views of another registered site', async ({ page }) => {
   await page.reload()
   await page.getByRole('combobox', { name: 'Site' }).click()
   await page.getByRole('option', { name: `Shop ${stamp}` }).click()
-  await expect(page.getByTestId('analytics-views')).toHaveText('1')
+  await expect(page.getByTestId('analytics-views').locator('[data-slot="value"]')).toHaveText('1')
   await expect(page.getByTestId('analytics-pages')).toContainText('/products')
 })
 

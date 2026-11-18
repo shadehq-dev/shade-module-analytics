@@ -13,11 +13,8 @@
     "visitors": "Visitors",
     "visitorsHelp": "Counted per day and added up: someone who comes back on another day counts again.",
     "viewsShort": "views",
-    "visitorsShort": "visitors",
     "perDay": "Per day",
-    "chart": "Page views per day over the last {days} days",
     "dailyTable": {
-      "show": "Show as a table",
       "caption": "Page views and visitors per day",
       "day": "Day"
     },
@@ -50,8 +47,6 @@
       "add": "Add",
       "added": "Counting {name}",
       "addFailed": "Could not add the site",
-      "copy": "Copy",
-      "copied": "Copied",
       "copyFailed": "Could not copy: select the script tag and copy it yourself.",
       "remove": "Stop counting {name}",
       "removeTitle": "Stop counting {name}?",
@@ -61,7 +56,8 @@
       "delete": "Stop and delete",
       "removed": "{name} removed",
       "removeFailed": "Could not remove the site",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "snippet": "Script tag for {name}"
     },
     "goals": {
       "title": "Goals",
@@ -121,6 +117,8 @@
     },
     "actions": {
       "read": "Read analytics through the AI's tools"
-    }
+    },
+    "note": "No cookies, no profiles",
+    "pageVisitors": "{count} visitors"
   }
 }
