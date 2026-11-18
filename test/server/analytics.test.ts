@@ -1,15 +1,15 @@
 import { fileURLToPath } from 'node:url'
 import { and, eq, sql } from 'drizzle-orm'
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { runQueuedJobs, tables, testInstance, updatePluginSettings, type TestInstance } from '@shadestack/plugin-sdk/testing'
 import analytics from '../../plugin.ts'
 import { analyticsBreakdowns, analyticsCampaigns, analyticsDaily, analyticsGoals, analyticsGoalsDaily, analyticsPaths, analyticsReferrers, analyticsSeen, analyticsSites } from '../../server/analytics.sql.ts'
 import { campaignOf, createAnalyticsGoal, createAnalyticsSite, deleteAnalyticsGoal, deleteAnalyticsSite, getAnalytics, listAnalyticsSites, MAX_BREAKDOWN_VALUES_PER_DAY, MAX_CAMPAIGNS_PER_DAY, MAX_GOAL_PAGES_PER_DAY, MAX_GOALS, MAX_PAGE_PAIRS_PER_DAY, MAX_PATHS_PER_DAY, MAX_REFERRERS_PER_DAY, OTHER, primaryLanguage, recordEvent, recordHit } from '../../server/analytics.ts'
 import { routes } from '../../server/routes.ts'
-import { holdLock, outcomeOf, untilWaiting } from '@shadestack/plugin-sdk/testing'
+import { holdLock, outcomeOf, stubIpCountries, untilWaiting } from '@shadestack/plugin-sdk/testing'
+import { COUNTRY_DATA } from '../testing/fixtures/countries.ts'
 
 // The test country data instead of the shipped month's (203.0.113.0/24, the tests' addresses, is NL there).
-vi.mock('../../server/countries.data.ts', async () => ({ COUNTRY_DATA: (await import('../testing/fixtures/countries.ts')).COUNTRY_DATA }))
 
 const FIREFOX = 'Mozilla/5.0 (Windows NT 10.0; rv:131.0) Gecko/20100101 Firefox/131.0'
 const SAFARI = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile Safari/604.1'
@@ -18,10 +18,14 @@ describe('analytics', () => {
   let test: TestInstance
 
   beforeAll(async () => {
+    stubIpCountries(COUNTRY_DATA)
     // Its tables come from its own migrations, as when an instance loads it.
     test = await testInstance([analytics], { pluginDirs: { analytics: fileURLToPath(new URL('../..', import.meta.url)) } })
   })
-  afterAll(() => test.close())
+  afterAll(() => {
+    stubIpCountries(null)
+    return test.close()
+  })
   beforeEach(async () => {
     await test.db.delete(analyticsDaily)
     await test.db.delete(analyticsSeen)

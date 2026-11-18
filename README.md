@@ -32,7 +32,7 @@ repository keeps that folder's history; earlier history is in SHADE's repository
   - `device`: `phone`, `tablet` or `desktop`, worked out in the browser (a coarse pointer is a phone below a 600 px
     short side of the screen, else a tablet; a fine pointer a desktop); only the class is sent.
   - `country`: the two-letter code of the request's IP address, looked up on the instance in DB-IP's IP to Country
-    Lite (CC BY 4.0) shipped in `server/countries.data.ts`; the address is not kept. `ZZ` and unknown addresses
+    Lite (CC BY 4.0), which SHADE ships (`countryOfIp` in the plugin SDK, decision 0055 point 7.3); the address is not kept. `ZZ` and unknown addresses
     count nothing. Without data (`month: null`) no countries are counted, and the screen says so.
   - `language`: the page's language (the head part's `locale`, other sites' `<html lang>`) and the visitor's
     preferred one (the first of `Accept-Language`), both as primary codes, stored as `en>de`; at most 200 pairs a day.
@@ -86,16 +86,13 @@ and `shade/apps/api`), Postgres (`SHADE_TEST_DATABASE_URL`) and Redis (SHADE's t
 
 ## Releasing it
 ```
-pnpm data:countries                                    # server/countries.data.ts from this month's DB-IP file
 pnpm package                                           # dist/analytics-<version>.shade-plugin.json
 pnpm exec shade-plugin sign dist/analytics-<version>.shade-plugin.json --name <key name> --key <private key file>
 ```
 
 An instance installs the signed package on its Plugins screen when it trusts the key (`SHADE_TRUSTED_PLUGIN_KEYS`).
-`pnpm data:countries` downloads DB-IP's free *IP to Country Lite* for this month (last month's while this month's
-isn't out) and writes `server/countries.data.ts`, which is committed and ships in the package; given a file it reads
-that instead. DB-IP publishes a new file monthly: run it before every release, and release at least monthly to keep
-the countries current. The instance never downloads anything. The credit is in `NOTICE` and on the screen.
+The country data is SHADE's since batch EB4 (its `pnpm data:countries`, monthly); the screen credits DB-IP with the
+month `ipCountriesMonth()` gives.
 The private key never goes in this repository. Raise `version` in `plugin.ts` and `package.json` for every release.
 
 See *Writing a plugin* in the SHADE docs, and *Analytics* for what it does.
@@ -142,8 +139,6 @@ What [Analytics (plugin)](https://docs.shadehq.dev/guide/plugins/analytics) in t
     `analytics_summary` (the report without goals and paths, top 10 pages, and the registered sites),
     `analytics_goals` and `analytics_paths` (`getPagePaths` in `server/analytics.ts`: at most 50 pairs, optionally
     `from` or `to` one page). Their handlers read through the services, which check `content.read`.
-  - `server/countries.ts`: `countryOf(ip)` (binary search in the data, decoded once) and `packCountries(csv, month)`,
-    which `scripts/countries.ts` (`pnpm data:countries`) uses to write `server/countries.data.ts`.
   - `server/routes.ts`: `POST /hit`, `POST /event` and `GET /script.js` (public, at `/api/v1/user/analytics/…`; the
     script with `crossOrigin: true`), `GET /report`, `GET`/`POST /sites`, `DELETE /sites/:id`, `POST /goals`,
     `DELETE /goals/:name` (session, at `/api/plugins/analytics/…`). `server/script.ts`: the script other sites include.
@@ -176,11 +171,9 @@ What [Analytics (plugin)](https://docs.shadehq.dev/guide/plugins/analytics) in t
   from the view's own referrer on the site's host, normalised, not for other hosts, no referrer or the same page;
   only from pages that count; per site, gone with a deleted site; a full day folds new pairs into `(other)`. The
   other sites' script sends the previous address as a single-page app's referrer. AN5: views counted by device,
-  country (the test data, `test/testing/fixtures/countries.ts`) and language pair, apart from each other, nothing
+  country (the test data, `test/testing/fixtures/countries.ts`, given to SHADE's lookup with `stubIpCountries`) and language pair, apart from each other, nothing
   of the address kept; a path the site lacks counted as not found and nothing else, once it knows its paths; per
-  site, deleted with it; caps; the purge. `test/server/countries.test.ts`: IPv4, IPv6 and mapped addresses, gaps,
-  the end of the space, no data; `packCountries` merges neighbours, refuses a changed format, and the shipped data
-  reads. The script test: the device class and the page's language, nothing else of the screen.
+  site, deleted with it; caps; the purge. The script test: the device class and the page's language, nothing else of the screen.
 - `test/plugin.test.ts`: the manifest passes the loader's checks; its texts in English and Dutch; exempt, with the
   `statistics` category, its head gate, `askWhen` and the `askConsent` toggle.
 - `test/server/mcp.test.ts` (Postgres): the tools are `safe-for-ai`, read-only and gated by `analytics.read`

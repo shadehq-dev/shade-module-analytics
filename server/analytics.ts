@@ -1,9 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { and, asc, count, desc, eq, gte, lte, ne, sql } from 'drizzle-orm'
 import * as z from 'zod'
-import { COUNTRY_DATA } from './countries.data.ts'
-import { countryOf } from './countries.ts'
-import { addDays, assertCan, conflict, type DbOrTx, localParts, notFound, parseInput, isSitePath, readSiteSettings, recordAudit, type ServiceContext, teamMemberIdOf, userApiUrl, validation } from '@shadestack/plugin-sdk/server'
+import { addDays, assertCan, conflict, countryOfIp, type DbOrTx, ipCountriesMonth, localParts, notFound, parseInput, isSitePath, readSiteSettings, recordAudit, type ServiceContext, teamMemberIdOf, userApiUrl, validation } from '@shadestack/plugin-sdk/server'
 import { AnalyticsEvent, AnalyticsHit, AnalyticsQuery, PagePathsQuery, CreateAnalyticsGoalInput, CreateAnalyticsSiteInput, type AnalyticsReport, type AnalyticsSite } from '../shared/analytics.ts'
 import { analyticsBreakdowns, analyticsCampaigns, analyticsDaily, analyticsGoals, analyticsGoalsDaily, analyticsPaths, analyticsReferrers, analyticsSeen, analyticsSites } from './analytics.sql.ts'
 
@@ -163,7 +161,7 @@ export async function recordHit(ctx: ServiceContext, input: z.input<typeof Analy
     return
   }
   // Device, country and languages (AN5): only the class and the codes; the address is looked up here and not kept.
-  const country = countryOf(client.ip)
+  const country = countryOfIp(client.ip)
   const page = primaryLanguage(hit.language)
   const preferred = primaryLanguage(client.acceptLanguage)
   const hash = ctx.vault.hash(`analytics|${site}|${day}|${client.ip ?? ''}|${client.userAgent}`)
@@ -353,7 +351,7 @@ export async function getAnalytics(ctx: ServiceContext, query: z.input<typeof An
     paths,
     devices: devices.map(({ value, views }) => ({ device: value, views })),
     countries: countries.map(({ value, views }) => ({ country: value, views })),
-    countryData: COUNTRY_DATA.month,
+    countryData: ipCountriesMonth(),
     languages: languages.map(({ value, views }) => {
       const [page = '', preferred = ''] = value === OTHER ? [OTHER, OTHER] : value.split('>')
       return { page, preferred, views }
