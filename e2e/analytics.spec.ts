@@ -14,13 +14,13 @@ const BROWSER = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/605.1.
 test('counts a page view and shows it', async ({ page }) => {
   // A page view, as the site's head part sends it (from an ordinary browser).
   const path = `/test-${Date.now()}`
-  const sent = await page.request.post('/api/v1/user/analytics/hit', {
-    headers: { 'content-type': 'text/plain', 'user-agent': BROWSER },
+  const sent = await page.request.post('/api/v1/account/analytics/hit', {
+    headers: { 'content-type': 'text/plain', 'account-agent': BROWSER },
     data: JSON.stringify({ path, referrer: 'https://www.example.org/links' })
   })
   expect(sent.status()).toBe(204)
   // A malformed body is ignored, not an error.
-  expect((await page.request.post('/api/v1/user/analytics/hit', { headers: { 'content-type': 'text/plain', 'user-agent': BROWSER }, data: 'not json' })).status()).toBe(204)
+  expect((await page.request.post('/api/v1/account/analytics/hit', { headers: { 'content-type': 'text/plain', 'account-agent': BROWSER }, data: 'not json' })).status()).toBe(204)
 
   await page.goto('/')
   await page.getByRole('link', { name: 'Analytics', exact: true }).click()
@@ -43,8 +43,8 @@ test('counts a page view and shows it', async ({ page }) => {
  */
 test('shows the campaigns page views arrived with', async ({ page }) => {
   const campaign = `launch-${Date.now()}`
-  const sent = await page.request.post('/api/v1/user/analytics/hit', {
-    headers: { 'content-type': 'text/plain', 'user-agent': BROWSER },
+  const sent = await page.request.post('/api/v1/account/analytics/hit', {
+    headers: { 'content-type': 'text/plain', 'account-agent': BROWSER },
     data: JSON.stringify({ path: '/', utm: { source: 'Show-HN', medium: 'social', campaign } })
   })
   expect(sent.status()).toBe(204)
@@ -63,8 +63,8 @@ test('shows from which page of a site visitors went to which', async ({ page }) 
   const stamp = Date.now()
   const origin = `https://docs-${stamp}.example.test`
   const site = await (await page.request.post('/api/plugins/analytics/sites', { data: { name: `Docs ${stamp}`, address: origin } })).json() as { id: string, key: string }
-  const sent = await page.request.post('/api/v1/user/analytics/hit', {
-    headers: { 'content-type': 'text/plain', 'user-agent': BROWSER, 'origin': origin },
+  const sent = await page.request.post('/api/v1/account/analytics/hit', {
+    headers: { 'content-type': 'text/plain', 'account-agent': BROWSER, 'origin': origin },
     data: JSON.stringify({ path: '/contact', referrer: `${origin}/compare/wordpress`, site: site.key })
   })
   expect(sent.status()).toBe(204)
@@ -81,8 +81,8 @@ test('shows from which page of a site visitors went to which', async ({ page }) 
  * Devices, languages and countries (AN5): what a view says about itself, on their cards; the country data's credit.
  */
 test('shows page views by device and language, and credits the country data', async ({ page }) => {
-  const sent = await page.request.post('/api/v1/user/analytics/hit', {
-    headers: { 'content-type': 'text/plain', 'user-agent': BROWSER, 'accept-language': 'de-DE,de;q=0.9' },
+  const sent = await page.request.post('/api/v1/account/analytics/hit', {
+    headers: { 'content-type': 'text/plain', 'account-agent': BROWSER, 'accept-language': 'de-DE,de;q=0.9' },
     data: JSON.stringify({ path: '/', device: 'tablet', language: 'en-GB' })
   })
   expect(sent.status()).toBe(204)
@@ -130,21 +130,21 @@ test('counts the page views of another registered site', async ({ page }) => {
   await card.getByLabel('Address').fill(`${origin}/`)
   await card.getByRole('button', { name: 'Add', exact: true }).click()
   const snippet = card.locator('code', { hasText: 'data-site="site_' })
-  await expect(snippet).toContainText('/api/v1/user/analytics/script.js')
+  await expect(snippet).toContainText('/api/v1/account/analytics/script.js')
   const key = /data-site="([^"]+)"/.exec(await snippet.textContent() ?? '')![1]!
 
   // The script it includes, loadable from that site.
-  const script = await page.request.get('/api/v1/user/analytics/script.js')
+  const script = await page.request.get('/api/v1/account/analytics/script.js')
   expect(script.headers()['cross-origin-resource-policy']).toBe('cross-origin')
   // Its declared cache: an hour (decision 0010 point 22).
   expect(script.headers()['cache-control']).toBe('public, max-age=3600')
   // It sends page views, and goals of clicked `data-goal` elements (AN2), to this instance's analytics routes.
-  expect(await script.text()).toContain("'/api/v1/user/analytics/' + route")
+  expect(await script.text()).toContain("'/api/v1/account/analytics/' + route")
   expect(await script.text()).toContain("beacon('hit'")
 
-  const send = (from: string) => page.request.post('/api/v1/user/analytics/hit', {
+  const send = (from: string) => page.request.post('/api/v1/account/analytics/hit', {
     data: JSON.stringify({ path: '/products', site: key }),
-    headers: { 'content-type': 'text/plain', 'origin': from, 'user-agent': 'Mozilla/5.0 (Windows NT 10.0; rv:131.0) Gecko/20100101 Firefox/131.0' }
+    headers: { 'content-type': 'text/plain', 'origin': from, 'account-agent': 'Mozilla/5.0 (Windows NT 10.0; rv:131.0) Gecko/20100101 Firefox/131.0' }
   })
   expect((await send(origin)).status()).toBe(204)
   expect((await send('https://elsewhere.example.test')).status()).toBe(204)
@@ -161,8 +161,8 @@ test('counts the page views of another registered site', async ({ page }) => {
  */
 test('counts a goal the admin defined, and refuses one it did not', async ({ page }) => {
   const goal = `goal-${Date.now()}`
-  const send = (name: string) => page.request.post('/api/v1/user/analytics/event', {
-    headers: { 'content-type': 'text/plain', 'user-agent': BROWSER },
+  const send = (name: string) => page.request.post('/api/v1/account/analytics/event', {
+    headers: { 'content-type': 'text/plain', 'account-agent': BROWSER },
     data: JSON.stringify({ goal: name, path: '/contact' })
   })
   expect((await send(goal)).status()).toBe(404)
@@ -200,7 +200,7 @@ test('counts nothing while switched off, and its screen goes', async ({ page }) 
   // Switching off keeps the counts, so the name is confirmed (as on the Plugins screen).
   expect((await page.request.post('/api/plugins/catalog/analytics/turn-off')).ok()).toBe(true)
   await expect(async () => {
-    const sent = await page.request.post('/api/v1/user/analytics/hit', { headers: { 'content-type': 'text/plain', 'user-agent': BROWSER }, data: JSON.stringify({ path: '/' }) })
+    const sent = await page.request.post('/api/v1/account/analytics/hit', { headers: { 'content-type': 'text/plain', 'account-agent': BROWSER }, data: JSON.stringify({ path: '/' }) })
     expect(sent.status()).toBe(404)
   }).toPass({ timeout: 20_000 })
   expect((await page.request.get('/api/plugins/analytics/report')).status()).toBe(404)

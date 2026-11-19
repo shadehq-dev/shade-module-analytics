@@ -28,7 +28,7 @@ function run(options: { doNotTrack?: string, site?: string, search?: string, ref
     globalPrivacyControl: false,
     sendBeacon: (url: string, blob: Blob) => { pending.push(blob.text().then(text => { sent.push({ url, body: JSON.parse(text) }) })); return true }
   }
-  const document = { currentScript: { dataset: { site: options.site ?? 'site_abc' }, src: 'https://admin.example.org/api/v1/user/analytics/script.js' }, referrer: options.referrer ?? '', documentElement: { lang: options.lang ?? '' } }
+  const document = { currentScript: { dataset: { site: options.site ?? 'site_abc' }, src: 'https://admin.example.org/api/v1/account/analytics/script.js' }, referrer: options.referrer ?? '', documentElement: { lang: options.lang ?? '' } }
   const matchMedia = (query: string) => ({ matches: query === '(pointer: coarse)' && !!options.coarse })
   const screen = { width: options.screen?.[0] ?? 1920, height: options.screen?.[1] ?? 1080 }
   const location = { pathname: '/pricing', search: options.search ?? '', origin: 'https://shop.example.org' }
@@ -53,9 +53,9 @@ describe('the script other sites include', () => {
     listeners.auxclick!({ type: 'auxclick', button: 1, target: link })
     listeners.auxclick!({ type: 'auxclick', button: 2, target: link })
     expect(await settled()).toEqual([
-      { url: 'https://admin.example.org/api/v1/user/analytics/hit', body: { path: '/pricing', site: 'site_abc', device: 'desktop' } },
-      { url: 'https://admin.example.org/api/v1/user/analytics/event', body: { goal: 'github', path: '/pricing', site: 'site_abc' } },
-      { url: 'https://admin.example.org/api/v1/user/analytics/event', body: { goal: 'github', path: '/pricing', site: 'site_abc' } }
+      { url: 'https://admin.example.org/api/v1/account/analytics/hit', body: { path: '/pricing', site: 'site_abc', device: 'desktop' } },
+      { url: 'https://admin.example.org/api/v1/account/analytics/event', body: { goal: 'github', path: '/pricing', site: 'site_abc' } },
+      { url: 'https://admin.example.org/api/v1/account/analytics/event', body: { goal: 'github', path: '/pricing', site: 'site_abc' } }
     ])
   })
 

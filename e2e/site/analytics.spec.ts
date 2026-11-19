@@ -8,7 +8,7 @@ import { signIn } from '@shadestack/e2e/helpers'
  * `pnpm test:site` after building SHADE.
  */
 
-// Headless Chrome says so in its user agent, and bots are not counted: browse as an ordinary browser.
+// Headless Chrome says so in its account agent, and bots are not counted: browse as an ordinary browser.
 test.use({ userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36' })
 
 // SHADE's site tests switch a consent banner on; this visitor has chosen already.
@@ -18,7 +18,7 @@ test.beforeEach(async ({ page }) => {
 
 test('counts a page view without cookies', async ({ page, context }) => {
   const { api, admin } = JSON.parse(readFileSync(PREVIEW_FILE, 'utf8')) as { api: string, admin: { email: string, password: string } }
-  const hit = page.waitForRequest(request => request.url().endsWith('/api/v1/user/analytics/hit'))
+  const hit = page.waitForRequest(request => request.url().endsWith('/api/v1/account/analytics/hit'))
   await page.goto('/nieuws')
   // A beacon's body is not visible to the test; what it counted is checked below.
   await hit
@@ -35,7 +35,7 @@ test('counts a page view without cookies', async ({ page, context }) => {
 test('counts the campaign a visitor arrived with', async ({ page }) => {
   const { api, admin } = JSON.parse(readFileSync(PREVIEW_FILE, 'utf8')) as { api: string, admin: { email: string, password: string } }
   const campaign = `launch-${Date.now()}`
-  const hit = page.waitForRequest(request => request.url().endsWith('/api/v1/user/analytics/hit'))
+  const hit = page.waitForRequest(request => request.url().endsWith('/api/v1/account/analytics/hit'))
   await page.goto(`/nieuws?utm_source=newsletter&utm_medium=email&utm_campaign=${campaign}&ref=x`)
   await hit
 
@@ -57,7 +57,7 @@ test('counts the way from one page to the next', async ({ page }) => {
   const start = await before()
 
   await page.goto('/')
-  const hit = page.waitForRequest(request => request.url().endsWith('/api/v1/user/analytics/hit'))
+  const hit = page.waitForRequest(request => request.url().endsWith('/api/v1/account/analytics/hit'))
   // A navigation the page makes itself, so the next page's referrer is this one.
   await page.evaluate(() => { location.href = '/nieuws' })
   await page.waitForURL(/\/nieuws$/)
@@ -69,7 +69,7 @@ test('counts the way from one page to the next', async ({ page }) => {
 test('counts a visit to a page that does not exist, and the device', async ({ page }) => {
   const { api, admin } = JSON.parse(readFileSync(PREVIEW_FILE, 'utf8')) as { api: string, admin: { email: string, password: string } }
   const missing = `/bestaat-niet-${Date.now()}`
-  const hit = page.waitForRequest(request => request.url().endsWith('/api/v1/user/analytics/hit'))
+  const hit = page.waitForRequest(request => request.url().endsWith('/api/v1/account/analytics/hit'))
   await page.goto(missing)
   await hit
 
@@ -95,7 +95,7 @@ test('counts a goal when an element with data-goal is clicked', async ({ page })
     counted.innerHTML = '<button type="button">Counted</button>'
     document.body.append(counted)
   }, goal)
-  const event = page.waitForRequest(request => request.url().endsWith('/api/v1/user/analytics/event'))
+  const event = page.waitForRequest(request => request.url().endsWith('/api/v1/account/analytics/event'))
   await page.getByRole('button', { name: 'Counted' }).click()
   await event
 

@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { and, asc, count, desc, eq, gte, lte, ne, sql } from 'drizzle-orm'
 import * as z from 'zod'
-import { addDays, assertCan, conflict, countryOfIp, type DbOrTx, ipCountriesMonth, isBot, localParts, notFound, parseInput, isSitePath, primaryLanguage, readSiteSettings, recordAudit, type ServiceContext, teamMemberIdOf, userApiUrl, validation } from '@shadestack/plugin-sdk/server'
+import { addDays, assertCan, conflict, countryOfIp, type DbOrTx, ipCountriesMonth, isBot, localParts, notFound, parseInput, isSitePath, primaryLanguage, readSiteSettings, recordAudit, type ServiceContext, teamMemberIdOf, accountApiUrl, validation } from '@shadestack/plugin-sdk/server'
 import { AnalyticsEvent, AnalyticsHit, AnalyticsQuery, PagePathsQuery, CreateAnalyticsGoalInput, CreateAnalyticsSiteInput, type AnalyticsReport, type AnalyticsSite } from '../shared/analytics.ts'
 import { analyticsBreakdowns, analyticsCampaigns, analyticsDaily, analyticsGoals, analyticsGoalsDaily, analyticsPaths, analyticsReferrers, analyticsSeen, analyticsSites } from './analytics.sql.ts'
 
@@ -393,7 +393,7 @@ export async function getPagePaths(ctx: ServiceContext, query: z.input<typeof Pa
 type SiteRow = typeof analyticsSites.$inferSelect
 
 function siteOf(ctx: ServiceContext, row: SiteRow): AnalyticsSite {
-  const script = userApiUrl(ctx, 'analytics', 'script.js') ?? '/api/v1/user/analytics/script.js'
+  const script = accountApiUrl(ctx, 'analytics', 'script.js') ?? '/api/v1/account/analytics/script.js'
   return {
     id: row.id,
     name: row.name,

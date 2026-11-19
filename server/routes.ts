@@ -6,7 +6,7 @@ import { SCRIPT } from './script.ts'
 const noContent = () => new Response(null, { status: 204 })
 
 /**
- * Thin: parse, call the service, answer. `public` routes are served at /api/v1/user/analytics/* (the site's head
+ * Thin: parse, call the service, answer. `public` routes are served at /api/v1/account/analytics/* (the site's head
  * part and other sites' script tags), the rest at /api/plugins/analytics/* (the admin).
  */
 export const routes: PluginRoute[] = [
@@ -20,7 +20,7 @@ export const routes: PluginRoute[] = [
     handler: async (ctx, request) => {
       const parsed = AnalyticsHit.safeParse(request.body)
       if (parsed.success) {
-        await recordHit(ctx, parsed.data, { ip: request.ip, userAgent: request.headers['user-agent'] ?? null, origin: request.headers.origin ?? null, acceptLanguage: request.headers['accept-language'] ?? null })
+        await recordHit(ctx, parsed.data, { ip: request.ip, userAgent: request.headers['account-agent'] ?? null, origin: request.headers.origin ?? null, acceptLanguage: request.headers['accept-language'] ?? null })
       }
       return noContent()
     }
@@ -34,7 +34,7 @@ export const routes: PluginRoute[] = [
     auth: 'public',
     rateLimit: { limit: 120, windowMs: 60_000, key: 'ip' },
     handler: async (ctx, request) => {
-      await recordEvent(ctx, parseInput(AnalyticsEvent, request.body), { userAgent: request.headers['user-agent'] ?? null, origin: request.headers.origin ?? null })
+      await recordEvent(ctx, parseInput(AnalyticsEvent, request.body), { userAgent: request.headers['account-agent'] ?? null, origin: request.headers.origin ?? null })
       return noContent()
     }
   },

@@ -12,7 +12,7 @@ export const SCRIPT = `(() => {
   const api = new URL(script.src).origin
   const beacon = (route, data) => {
     const body = JSON.stringify(Object.assign(data, { site }))
-    navigator.sendBeacon && navigator.sendBeacon(api + '/api/v1/user/analytics/' + route, new Blob([body], { type: 'text/plain' }))
+    navigator.sendBeacon && navigator.sendBeacon(api + '/api/v1/account/analytics/' + route, new Blob([body], { type: 'text/plain' }))
   }
   // The page before: the one that linked here, then, in a single-page app, the previous address (page paths, AN4).
   let referrer = document.referrer

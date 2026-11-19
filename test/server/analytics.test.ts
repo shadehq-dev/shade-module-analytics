@@ -114,7 +114,7 @@ describe('analytics', () => {
     await expect(createAnalyticsSite(ctx('editor'), { name: 'Shop', address: 'https://shop.example.org/' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
     const shop = await createAnalyticsSite(ctx(), { name: 'Shop', address: 'https://shop.example.org/products?x=1' })
     expect(shop).toMatchObject({ name: 'Shop', origin: 'https://shop.example.org', lastHitAt: null })
-    expect(shop.snippet).toBe(`<script defer src="https://admin.example.org/api/v1/user/analytics/script.js" data-site="${shop.key}"></script>`)
+    expect(shop.snippet).toBe(`<script defer src="https://admin.example.org/api/v1/account/analytics/script.js" data-site="${shop.key}"></script>`)
     await expect(createAnalyticsSite(ctx(), { name: 'Again', address: 'https://shop.example.org' })).rejects.toMatchObject({ code: 'CONFLICT' })
     expect((await listAnalyticsSites(ctx('editor'))).map(site => site.name)).toEqual(['Shop'])
 
@@ -369,11 +369,11 @@ describe('analytics', () => {
 
   describe('the public hit route', () => {
     const route = routes.find(candidate => candidate.path === '/hit')!
-    const post = (body: unknown, headers: Record<string, string> = { 'user-agent': FIREFOX }) =>
+    const post = (body: unknown, headers: Record<string, string> = { 'account-agent': FIREFOX }) =>
       route.handler(ctx(null), { params: {}, query: {}, body, headers, ip: '203.0.113.1' })
     const stored = async () => (await test.db.select().from(analyticsDaily)).length + (await test.db.select().from(analyticsSeen)).length + (await test.db.select().from(analyticsReferrers)).length
 
-    it('answers 204 and stores nothing for a malformed or oversized body, or without a user agent', async () => {
+    it('answers 204 and stores nothing for a malformed or oversized body, or without an account agent', async () => {
       for (const body of [undefined, 'not json', 42, { nothing: true }, { path: 'x'.repeat(501) }, { path: '/', referrer: 'x'.repeat(2001) }]) {
         expect(await post(body)).toMatchObject({ status: 204 })
       }
@@ -477,7 +477,7 @@ describe('analytics', () => {
 
     describe('the public event route', () => {
       const route = routes.find(candidate => candidate.path === '/event')!
-      const post = (body: unknown) => route.handler(ctx(null), { params: {}, query: {}, body, headers: { 'user-agent': FIREFOX }, ip: '203.0.113.1' })
+      const post = (body: unknown) => route.handler(ctx(null), { params: {}, query: {}, body, headers: { 'account-agent': FIREFOX }, ip: '203.0.113.1' })
 
       it('is rate-limited like the hit route', () => {
         expect(route.rateLimit).toEqual(routes.find(candidate => candidate.path === '/hit')!.rateLimit)

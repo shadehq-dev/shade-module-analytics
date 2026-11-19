@@ -12,7 +12,7 @@ repository keeps that folder's history; earlier history is in SHADE's repository
 
 ## What it does
 - **Counting**: while the plugin is on, its site part's head (`site/Head.astro`) sends each page view of the site as
-  a beacon to `POST /api/v1/user/analytics/hit` (rate-limited per IP). Only addresses the site has count, and when the
+  a beacon to `POST /api/v1/account/analytics/hit` (rate-limited per IP). Only addresses the site has count, and when the
   request names an origin it must be the site's (`siteUrl`). Per site and day at most 2,000 distinct paths and 500
   referrer hosts are stored; the rest is added to one `(other)` row, so totals still add up. The caps keep the tables
   from growing without limit, nothing more: hits counted at the same moment may each add a row and go over a cap by
@@ -41,9 +41,9 @@ repository keeps that folder's history; earlier history is in SHADE's repository
     most 2,000 paths a day. Other sites don't report not-found pages.
   - The rest past a cap counts as `(other)`. The screen credits DB-IP under *Countries*, as the licence asks.
 - **Other sites**: registered on the Analytics screen with their address, they get a script tag
-  (`GET /api/v1/user/analytics/script.js`, loadable from other origins); only views sent from that address count.
+  (`GET /api/v1/account/analytics/script.js`, loadable from other origins); only views sent from that address count.
 - **Goals**: names an admin defines on the screen (at most 50; lower case letters, digits and dashes, such as
-  `contact-sent`). A site reports one with `POST /api/v1/user/analytics/event` and `{ goal, path, site? }` (sent like
+  `contact-sent`). A site reports one with `POST /api/v1/account/analytics/event` and `{ goal, path, site? }` (sent like
   a page view: a beacon as text; rate-limited like `/hit`). A name not defined is refused (404), a malformed body too
   (400), so a site cannot fill the table with names of its own; otherwise it answers 204 and counts by the same rules
   as a page view (bots, other origins, paths the site lacks ignored). Only a count per site, day, goal and page is
@@ -139,7 +139,7 @@ What [Analytics (plugin)](https://docs.shadehq.dev/guide/plugins/analytics) in t
     `analytics_summary` (the report without goals and paths, top 10 pages, and the registered sites),
     `analytics_goals` and `analytics_paths` (`getPagePaths` in `server/analytics.ts`: at most 50 pairs, optionally
     `from` or `to` one page). Their handlers read through the services, which check `content.read`.
-  - `server/routes.ts`: `POST /hit`, `POST /event` and `GET /script.js` (public, at `/api/v1/user/analytics/…`; the
+  - `server/routes.ts`: `POST /hit`, `POST /event` and `GET /script.js` (public, at `/api/v1/account/analytics/…`; the
     script with `crossOrigin: true`), `GET /report`, `GET`/`POST /sites`, `DELETE /sites/:id`, `POST /goals`,
     `DELETE /goals/:name` (session, at `/api/plugins/analytics/…`). `server/script.ts`: the script other sites include.
   - `server/starters.ts`: `analytics-counted-button` and `analytics-counted-link`, an `a` with `href` and `data-goal`
@@ -159,7 +159,7 @@ What [Analytics (plugin)](https://docs.shadehq.dev/guide/plugins/analytics) in t
   period is refused; only paths the site has are counted once it knows them; another site registered with a key
   counts only from its origin, apart from the own site's counts, and is deleted with its counts, also those of a hit
   counted while it is deleted (a site id that is no UUID is NOT_FOUND); the own site's hits count only from its origin; a full day folds new paths and referrer hosts into
-  `(other)`; the hit route answers 204 and stores nothing for a malformed or oversized body or no user agent; both
+  `(other)`; the hit route answers 204 and stores nothing for a malformed or oversized body or no account agent; both
   retention purges, in the site's time zone (goal counts included).
   Goals: defined by admins only, in the name's format, once, at most `MAX_GOALS`; counted per day and page, a name
   not defined refused, bots, other origins, the site's tools and paths it lacks ignored, nothing but the count kept;
@@ -199,14 +199,14 @@ What [Analytics (plugin)](https://docs.shadehq.dev/guide/plugins/analytics) in t
 
 Facts the guide used to give, kept here for developers.
 
-- The other-sites script tag is `<script defer src="https://<shade-api>/api/v1/user/analytics/script.js"
+- The other-sites script tag is `<script defer src="https://<shade-api>/api/v1/account/analytics/script.js"
   data-site="site_…"></script>`. The site's head part (rendered for the plugins that are on,
   `PublishedSiteData.plugins`; left out of previews) does nothing when `navigator.doNotTrack === '1'` or
-  `navigator.globalPrivacyControl` is set; otherwise it sends one `navigator.sendBeacon` to `<user
-  API>/api/v1/user/analytics/hit` with `{ path: location.pathname, referrer: document.referrer, utm? }` as plain text (so no
-  CORS preflight); the user API address comes from the `shade-user-api` meta tag.
+  `navigator.globalPrivacyControl` is set; otherwise it sends one `navigator.sendBeacon` to `<account
+  API>/api/v1/account/analytics/hit` with `{ path: location.pathname, referrer: document.referrer, utm? }` as plain text (so no
+  CORS preflight); the account API address comes from the `shade-account-api` meta tag.
 - A visitor's daily hash is HMAC-SHA256 (key derived from `APP_SECRET`, via the vault, `shade/kernel/vault.ts`) of
-  `analytics | site | day | IP | user agent`. Ignored hits still answer 204: no user agent, or a bot by SHADE's `isBot` (a user agent matching `bot`,
+  `analytics | site | day | IP | account agent`. Ignored hits still answer 204: no account agent, or a bot by SHADE's `isBot` (an account agent matching `bot`,
   `crawl`, `spider`, `slurp`, `preview`, `monitor`, `headless`, `lighthouse`, `curl`, `wget`, `python`, `httpclient`,
   `facebookexternalhit`); paths not starting with `/`; own-site hits whose `Origin` is not `siteUrl`'s; paths not in `public_paths` (once publishing has filled it);
   `path` over 500 or `referrer` over 2000 characters. The hit route is rate-limited at 120 a minute per IP, keyed by an

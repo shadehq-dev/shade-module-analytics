@@ -4,17 +4,17 @@ import type { SiteHeadProps } from '@shadestack/plugin-sdk/site'
 type Props = SiteHeadProps
 
 // In every page's <head> while the plugin is on (decision 0018); never in the editors' preview of drafts.
-const { userApiUrl, locale, preview } = Astro.props
+const { accountApiUrl, locale, preview } = Astro.props
 ---
 {!preview && (
-  <script is:inline data-api={userApiUrl} data-locale={locale}>
+  <script is:inline data-api={accountApiUrl} data-locale={locale}>
     // Page views and goals, counted by the site's own SHADE instance: no cookies, nothing stored about the visitor
     // (decision 0018). Browsers that ask not to be tracked are not counted.
     (() => {
       if (navigator.doNotTrack === '1' || navigator.globalPrivacyControl) return
       const api = document.currentScript?.dataset.api ?? ''
       const language = document.currentScript?.dataset.locale || undefined
-      const send = (route, data) => navigator.sendBeacon?.(`${api}/api/v1/user/analytics/${route}`, new Blob([JSON.stringify(data)], { type: 'text/plain' }))
+      const send = (route, data) => navigator.sendBeacon?.(`${api}/api/v1/account/analytics/${route}`, new Blob([JSON.stringify(data)], { type: 'text/plain' }))
       // The campaign parameters of the address, when a link brought the visitor with them (AN3); nothing else of it.
       const query = new URLSearchParams(location.search)
       const utm = { source: query.get('utm_source') || undefined, medium: query.get('utm_medium') || undefined, campaign: query.get('utm_campaign') || undefined }
