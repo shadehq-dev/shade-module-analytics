@@ -35,10 +35,8 @@ export const AnalyticsEvent = z.object({
   /** Another site's key (decision 0018); SHADE's own site sends none. */
   site: z.string().max(64).optional()
 })
-export type AnalyticsEvent = z.infer<typeof AnalyticsEvent>
 
 export const CreateAnalyticsGoalInput = z.object({ name: GoalName })
-export type CreateAnalyticsGoalInput = z.infer<typeof CreateAnalyticsGoalInput>
 
 export const AnalyticsQuery = z.object({
   /** How many days back, today included. */
@@ -70,7 +68,6 @@ export const CreateAnalyticsSiteInput = z.object({
   /** The site's address; only its origin is kept. */
   address: z.url({ protocol: /^https?$/, message: 'Use an address such as https://www.example.com' }).max(500)
 })
-export type CreateAnalyticsSiteInput = z.infer<typeof CreateAnalyticsSiteInput>
 
 export interface AnalyticsReport {
   /** The registered site shown, or null for SHADE's own site. */
