@@ -34,19 +34,16 @@ async function addSite() {
     toast.add({ title: t('analytics.sites.addFailed'), description: apiErrorMessage(error), color: 'error' })
   }
 }
-const confirm = useConfirm()
-async function removeSite(item: AnalyticsSite) {
-  const ok = await confirm({ title: t('analytics.sites.removeTitle', { name: item.name }), description: t('analytics.sites.removeDescription'), confirmLabel: t('analytics.sites.delete'), danger: true })
-  if (!ok) return
-  try {
+const { run: removeSite } = useConfirmedAction<AnalyticsSite>({
+  confirm: item => ({ title: t('analytics.sites.removeTitle', { name: item.name }), description: t('analytics.sites.removeDescription'), confirmLabel: t('analytics.sites.delete'), danger: true }),
+  request: async (item) => {
     await $fetch(`/api/plugins/analytics/sites/${item.id}`, { method: 'DELETE' })
     if (site.value === item.id) site.value = 'own'
-    await refreshSites()
-    toast.add({ title: t('analytics.sites.removed', { name: item.name }), color: 'success' })
-  } catch (failure) {
-    toast.add({ title: t('analytics.sites.removeFailed'), description: apiErrorMessage(failure), color: 'error' })
-  }
-}
+  },
+  done: item => t('analytics.sites.removed', { name: item.name }),
+  failed: () => t('analytics.sites.removeFailed'),
+  refresh: refreshSites
+})
 // Countries and languages (AN5) by name in the admin's language; the code where the browser has no name for it.
 const regionNames = computed(() => new Intl.DisplayNames([locale.value], { type: 'region' }))
 const languageNames = computed(() => new Intl.DisplayNames([locale.value], { type: 'language' }))
@@ -73,17 +70,15 @@ async function addGoal() {
     toast.add({ title: t('analytics.goals.addFailed'), description: apiErrorMessage(failure), color: 'error' })
   }
 }
-async function removeGoal(name: string) {
-  const ok = await confirm({ title: t('analytics.goals.removeTitle', { name }), description: t('analytics.goals.removeDescription'), confirmLabel: t('analytics.goals.delete'), danger: true })
-  if (!ok) return
-  try {
+const { run: removeGoal } = useConfirmedAction<string>({
+  confirm: name => ({ title: t('analytics.goals.removeTitle', { name }), description: t('analytics.goals.removeDescription'), confirmLabel: t('analytics.goals.delete'), danger: true }),
+  request: async (name) => {
     await $fetch(`/api/plugins/analytics/goals/${encodeURIComponent(name)}`, { method: 'DELETE' })
-    await refresh()
-    toast.add({ title: t('analytics.goals.removed', { name }), color: 'success' })
-  } catch (failure) {
-    toast.add({ title: t('analytics.goals.removeFailed'), description: apiErrorMessage(failure), color: 'error' })
-  }
-}
+  },
+  done: name => t('analytics.goals.removed', { name }),
+  failed: () => t('analytics.goals.removeFailed'),
+  refresh
+})
 /** A goal's days with a count, newest first: the days without one would only repeat zeros. */
 const goalDays = (goal: AnalyticsReport['goals'][number]) =>
   report.value!.daily.map((row, index) => ({ day: row.day, count: goal.daily[index] ?? 0 })).filter(row => row.count > 0).reverse()
