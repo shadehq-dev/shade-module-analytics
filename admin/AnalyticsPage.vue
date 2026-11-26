@@ -2,11 +2,11 @@
 import type { AnalyticsReport, AnalyticsSite } from '../shared/analytics'
 
 /**
- * Site analytics (decision 0018): page views and visitors per day, the most visited pages and the sites visitors
+ * Site analytics (decision 0017): page views and visitors per day, the most visited pages and the sites visitors
  * came from. Counted by SHADE itself, without cookies, so the site needs no cookie banner for it. Counting runs while
- * the plugin is on (Plugins; the site then rebuilds with its head part, decision 0018). Other sites can be counted
- * too (decision 0018): registered here with their address, they get a script tag; the picker shows one site at a time.
- * Built from the admin patterns (decision 0009 point 16): `PageHeader`, `StatCard`, `BarChart`, `RankList`,
+ * the plugin is on (Plugins; the site then rebuilds with its head part, decision 0017). Other sites can be counted
+ * too (decision 0017): registered here with their address, they get a script tag; the picker shows one site at a time.
+ * Built from the admin patterns (decision 0012 point 16): `PageHeader`, `StatCard`, `BarChart`, `RankList`,
  * `SectionLabel` and `CopyField`.
  */
 const { t, locale } = useI18n()
@@ -420,7 +420,7 @@ const deviceName = (device: string) => ['phone', 'tablet', 'desktop'].includes(d
             />
           </UPageCard>
 
-          <!-- Other sites (decision 0018): counted with a script tag, only from their own address. -->
+          <!-- Other sites (decision 0017): counted with a script tag, only from their own address. -->
           <UPageCard
             :title="t('analytics.sites.title')"
             :description="t('analytics.sites.intro')"

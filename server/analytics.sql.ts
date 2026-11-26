@@ -2,13 +2,13 @@ import { createdAt, id, teamMemberReference } from '@shadestack/plugin-sdk/serve
 import { date, index, integer, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 
 /*
- * Site analytics (decision 0018): counts, and a daily hash. No cookies and no IP addresses are stored; a visitor is
+ * Site analytics (decision 0017): counts, and a daily hash. No cookies and no IP addresses are stored; a visitor is
  * recognised within one day only, by a keyed hash of IP and browser that is pseudonymous, changes every day and is
  * deleted the day after.
  */
 
 /**
- * Other sites whose page views SHADE counts (decision 0018): their own pages, with a script tag and this site's key.
+ * Other sites whose page views SHADE counts (decision 0017): their own pages, with a script tag and this site's key.
  * Only hits sent from the registered origin count.
  */
 export const analyticsSites = pgTable('analytics_sites', {

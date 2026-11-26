@@ -1,7 +1,7 @@
 import { bound, el, kw, show, style, t, themeButton, tree, when } from '@shadestack/plugin-website/sdk'
 
 /*
- * The starter components this plugin gives the website editor (SHADE decision 0009; batch AN2): Counted button and
+ * The starter components this plugin gives the website editor (SHADE decision 0012; batch AN2): Counted button and
  * Counted link, a link that counts one of the admin's goals when it is clicked. The website plugin lists them on its
  * Components screen, while both plugins are on; an admin adds one to the library, where it is an ordinary component.
  *

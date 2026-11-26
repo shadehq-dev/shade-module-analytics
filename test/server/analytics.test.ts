@@ -41,7 +41,7 @@ describe('analytics', () => {
 
   const ctx = (role: 'admin' | 'editor' | 'ai' | null = 'admin') => test.ctx(role)
 
-  it('asks for consent only once the owner switches askConsent on (SHADE decision 0018 point 7)', async () => {
+  it('asks for consent only once the owner switches askConsent on (SHADE decision 0017 point 7)', async () => {
     const askWhen = analytics.consent!.askWhen!
     expect(await askWhen(ctx())).toBe(false)
     await updatePluginSettings(ctx(), 'analytics', { values: { askConsent: true } })
@@ -55,7 +55,7 @@ describe('analytics', () => {
     await runQueuedJobs(test.ctx('admin'))
     const reasons: string[] = []
     const watched = test.ctx('admin', { extra: { rebuild: { request: (reason: string) => { reasons.push(reason) }, flush: async () => {} } } })
-    // It hears the save in `on` on the worker, as the plugin itself (SHADE decision 0051).
+    // It hears the save in `on` on the worker, as the plugin itself (SHADE decision 0014).
     await updatePluginSettings(watched, 'analytics', { values: { askConsent: true } })
     await runQueuedJobs(watched)
     await updatePluginSettings(watched, 'analytics', { values: { askConsent: false } })
@@ -110,7 +110,7 @@ describe('analytics', () => {
     expect(report.pages.map(page => page.path)).toEqual(['/over-ons'])
   })
 
-  it('counts another site registered with a key, only from its own address (decision 0018)', async () => {
+  it('counts another site registered with a key, only from its own address (decision 0017)', async () => {
     await expect(createAnalyticsSite(ctx('editor'), { name: 'Shop', address: 'https://shop.example.org/' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
     const shop = await createAnalyticsSite(ctx(), { name: 'Shop', address: 'https://shop.example.org/products?x=1' })
     expect(shop).toMatchObject({ name: 'Shop', origin: 'https://shop.example.org', lastHitAt: null })

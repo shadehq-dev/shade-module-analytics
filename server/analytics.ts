@@ -6,9 +6,9 @@ import { AnalyticsEvent, AnalyticsHit, AnalyticsQuery, PagePathsQuery, CreateAna
 import { analyticsBreakdowns, analyticsCampaigns, analyticsDaily, analyticsGoals, analyticsGoalsDaily, analyticsPaths, analyticsReferrers, analyticsSeen, analyticsSites } from './analytics.sql.ts'
 
 /*
- * Site analytics (decision 0018). The site's head part reports a page view (`recordHit`, public); editors read the
+ * Site analytics (decision 0017). The site's head part reports a page view (`recordHit`, public); editors read the
  * totals (`getAnalytics`). Counting happens while the plugin is on: its routes and head part go with its switch
- * (decision 0018). Privacy by construction:
+ * (decision 0017). Privacy by construction:
  * - no cookies; no IP address or browser string is stored;
  * - a visitor is recognised for one day by a keyed hash of IP, browser, site and the date, so not across days. The
  *   hash is pseudonymous (the instance holds the key, so it could re-derive it for a known IP and browser): it is
@@ -67,7 +67,7 @@ export function campaignOf(utm: AnalyticsHit['utm']): { source: string, medium: 
  * Where a page view or a goal counts, and on which path (cut at `?` or `#`, no trailing slash); null where it does not:
  * - SHADE's own site (no `site`): not for paths that are not the site's pages, nor when the request names an origin
  *   that is not the site's;
- * - another site (`site`, its key; decision 0018): only when the key is registered and the request comes from that
+ * - another site (`site`, its key; decision 0017): only when the key is registered and the request comes from that
  *   site's origin (`origin`, the browser's `Origin` header).
  */
 async function sourceOf(ctx: ServiceContext, sent: { path: string, site?: string | undefined }, origin: string | null | undefined) {
@@ -388,7 +388,7 @@ export async function getPagePaths(ctx: ServiceContext, query: z.input<typeof Pa
     .orderBy(desc(sql`sum(${analyticsPaths.views})`), asc(analyticsPaths.from), asc(analyticsPaths.to)).limit(50)
 }
 
-// ── Other sites (decision 0018) ─────────────────────────────────────────────────────────────────────────────
+// ── Other sites (decision 0017) ─────────────────────────────────────────────────────────────────────────────
 
 type SiteRow = typeof analyticsSites.$inferSelect
 

@@ -5,9 +5,9 @@
 A SHADE plugin (`analytics`): page views of the website, and of other sites the business registers, counted by SHADE
 itself. No cookies, no IP addresses stored, nothing shared with another company, so no cookie banner is needed for
 it; a visitor is recognised within one day only (by a daily hash of IP address and browser: pseudonymous, kept at most one day, not linked to an account), and browsers that ask not to be tracked are not counted (decision
-0018). It uses SHADE only through `@shadestack/plugin-sdk`, and works with SHADE `^0.1.0`.
+0017). It uses SHADE only through `@shadestack/plugin-sdk`, and works with SHADE `^0.1.0`.
 
-Until October 2026 it was part of SHADE's core (`shade/features/analytics`); decision 0018 made it a plugin. This
+Until October 2026 it was part of SHADE's core (`shade/features/analytics`); decision 0017 made it a plugin. This
 repository keeps that folder's history; earlier history is in SHADE's repository.
 
 ## What it does
@@ -32,7 +32,7 @@ repository keeps that folder's history; earlier history is in SHADE's repository
   - `device`: `phone`, `tablet` or `desktop`, worked out in the browser (a coarse pointer is a phone below a 600 px
     short side of the screen, else a tablet; a fine pointer a desktop); only the class is sent.
   - `country`: the two-letter code of the request's IP address, looked up on the instance in DB-IP's IP to Country
-    Lite (CC BY 4.0), which SHADE ships (`countryOfIp` in the plugin SDK, decision 0055 point 7.3); the address is not kept. `ZZ` and unknown addresses
+    Lite (CC BY 4.0), which SHADE ships (`countryOfIp` in the plugin SDK, decision 0002 point 21.3); the address is not kept. `ZZ` and unknown addresses
     count nothing. Without data (`month: null`) no countries are counted, and the screen says so.
   - `language`: the page's language (the head part's `locale`, other sites' `<html lang>`) and the visitor's
     preferred one (the first of `Accept-Language`), both as primary codes, stored as `en>de`; at most 200 pairs a day.
@@ -111,10 +111,10 @@ What [Analytics (plugin)](https://docs.shadehq.dev/guide/plugins/analytics) in t
     retention kinds `visitors` (fixed, one day) and `counts` (730 days, at least 90)). One action of its own,
     `analytics.read` (`shared/actions.ts`, granted to `ai`), gating its MCP tools (`mcp`, AN6); no
     `personalData` part: counts, plus the daily hash (pseudonymous, kept for one day at most, not linked to an account).
-    Consent (SHADE decision 0018 point 7): exempt, with the category `statistics` (gating its head part) applying
+    Consent (SHADE decision 0017 point 7): exempt, with the category `statistics` (gating its head part) applying
     while the setting `askConsent` (a toggle, off by default) is on, through `consent.askWhen`; the
     plugin hears `plugins.plugin.settings-changed` in `on` (the `subscribe` capability) and asks for a rebuild when
-    that setting changes, as the plugin itself (SHADE delivers the event on its worker, decision 0051), so `uses`
+    that setting changes, as the plugin itself (SHADE delivers the event on its worker, decision 0014), so `uses`
     lists `rebuild.request`. Its starters through
     `contributes.website.starters` (`@shadestack/plugin-website` an optional peer, so it runs without it).
   - `shared/analytics.ts`: `AnalyticsHit` (`{ path, referrer?, site?, utm? }`), `AnalyticsEvent` (`{ goal, path, site? }`),

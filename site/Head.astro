@@ -3,13 +3,13 @@ import type { SiteHeadProps } from '@shadestack/plugin-sdk/site'
 
 type Props = SiteHeadProps
 
-// In every page's <head> while the plugin is on (decision 0018); never in the editors' preview of drafts.
+// In every page's <head> while the plugin is on (decision 0017); never in the editors' preview of drafts.
 const { accountApiUrl, locale, preview } = Astro.props
 ---
 {!preview && (
   <script is:inline data-api={accountApiUrl} data-locale={locale}>
     // Page views and goals, counted by the site's own SHADE instance: no cookies, nothing stored about the visitor
-    // (decision 0018). Browsers that ask not to be tracked are not counted.
+    // (decision 0017). Browsers that ask not to be tracked are not counted.
     (() => {
       if (navigator.doNotTrack === '1' || navigator.globalPrivacyControl) return
       const api = document.currentScript?.dataset.api ?? ''

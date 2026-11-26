@@ -10,7 +10,7 @@ export * from './shared/analytics.ts'
 
 /**
  * Analytics: page views of the site, and of other sites the business registers, counted by SHADE itself without
- * cookies (decision 0018; a plugin since decision 0018). Switched on like any plugin: while it is on, the
+ * cookies (decision 0017; a plugin since decision 0017). Switched on like any plugin: while it is on, the
  * site's pages send a page view (its site part's head) and the counts show under Analytics.
  */
 export default definePlugin({
@@ -18,13 +18,13 @@ export default definePlugin({
   version: '0.1.0',
   shade: '^0.1.0',
   description: 'Page views without cookies: of the site, and of other sites with a script tag.',
-  // What it may do (SHADE decision 0008): its public routes (the counter and its script) and the admin's, and hearing
+  // What it may do (SHADE decision 0011): its public routes (the counter and its script) and the admin's, and hearing
   // its own settings saved (subscribe).
   capabilities: { http: {}, adminPlaces: {}, consent: {}, subscribe: {} },
-  // Its settings hook runs as the plugin itself (SHADE decision 0051), so it asks for the rebuild in its own name.
+  // Its settings hook runs as the plugin itself (SHADE decision 0014), so it asks for the rebuild in its own name.
   uses: ['rebuild.request'],
   // Its head part sends each page view to this instance, without cookies or anything kept about the visitor past the
-  // day (SHADE decision 0018 point 7), so the site asks no consent for it. An owner who prefers to ask anyway switches
+  // day (SHADE decision 0017 point 7), so the site asks no consent for it. An owner who prefers to ask anyway switches
   // on `askConsent`: the category applies then, and the head part waits until the visitor allows it.
   consent: {
     exempt: { reason: 'Counts page views on this instance only: no cookies, no IP address or browser string kept, a visitor recognised for one day.' },
@@ -57,7 +57,7 @@ export default definePlugin({
 
   server: { routes },
 
-  // Counted button and Counted link for the website editor (SHADE decision 0009; batch AN2): links that count a goal
+  // Counted button and Counted link for the website editor (SHADE decision 0012; batch AN2): links that count a goal
   // through their `data-goal` attribute, which the head part sends. Only while the website plugin is installed and on.
   contributes: { website: { starters: STARTERS } },
 
@@ -104,10 +104,10 @@ export default definePlugin({
   },
 
   // Counts, and one pseudonymous thing: the daily hash of IP and browser per site, kept at most one day and not linked to
-  // an account (decision 0018). So there is no `personalData` part: nothing here can be looked up or exported per person.
+  // an account (decision 0017). So there is no `personalData` part: nothing here can be looked up or exported per person.
   retention: [
     {
-      // A visitor is recognised for one day only (decision 0018). Earlier days' hashes go here, within the hour after
+      // A visitor is recognised for one day only (decision 0017). Earlier days' hashes go here, within the hour after
       // midnight (a hit deletes none of them).
       key: 'visitors',
       label: 'analytics.retention.visitors',

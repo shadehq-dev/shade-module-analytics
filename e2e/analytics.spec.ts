@@ -118,7 +118,7 @@ test('gives an AI client its read-only tools over MCP', async ({ page }) => {
 })
 
 /*
- * Other sites (decision 0018): registered on the analytics screen, counted from their own address only.
+ * Other sites (decision 0017): registered on the analytics screen, counted from their own address only.
  */
 test('counts the page views of another registered site', async ({ page }) => {
   const stamp = Date.now()
@@ -136,7 +136,7 @@ test('counts the page views of another registered site', async ({ page }) => {
   // The script it includes, loadable from that site.
   const script = await page.request.get('/api/v1/account/analytics/script.js')
   expect(script.headers()['cross-origin-resource-policy']).toBe('cross-origin')
-  // Its declared cache: an hour (decision 0010 point 22).
+  // Its declared cache: an hour (decision 0013 point 18).
   expect(script.headers()['cache-control']).toBe('public, max-age=3600')
   // It sends page views, and goals of clicked `data-goal` elements (AN2), to this instance's analytics routes.
   expect(await script.text()).toContain("'/api/v1/account/analytics/' + route")

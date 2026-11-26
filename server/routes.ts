@@ -39,8 +39,8 @@ export const routes: PluginRoute[] = [
     }
   },
   {
-    // The script other sites include (decision 0018), loadable from their pages, and kept by browsers for an hour: SHADE
-    // sets Cache-Control from `cache` (decision 0010 point 22).
+    // The script other sites include (decision 0017), loadable from their pages, and kept by browsers for an hour: SHADE
+    // sets Cache-Control from `cache` (decision 0013 point 18).
     method: 'GET',
     path: '/script.js',
     auth: 'public',

@@ -2,7 +2,7 @@
 import type { AnalyticsReport } from '../shared/analytics'
 
 /**
- * Visits on the dashboard (decision 0009 point 22): the site's page views and visitors over the last 7, 30 or 90 days (the
+ * Visits on the dashboard (decision 0012 point 22): the site's page views and visitors over the last 7, 30 or 90 days (the
  * module's setting `days`, 30 when missing), the views per day, and the way to the full report.
  */
 const props = defineProps<{ settings: Record<string, unknown> }>()
@@ -48,7 +48,7 @@ const { data: report, status, error, refresh } = await useFetch<AnalyticsReport>
         </dd>
       </div>
     </dl>
-    <!-- The admin's BarChart (decision 0009 point 16), small and without its table: the full report has that. -->
+    <!-- The admin's BarChart (decision 0012 point 16), small and without its table: the full report has that. -->
     <BarChart
       v-if="report && report.totals.views > 0"
       :items="report.daily.map(row => ({ key: row.day, label: dayLabel(row.day), value: row.views, more: { visitors: row.visitors } }))"

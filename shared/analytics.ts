@@ -1,9 +1,9 @@
 import * as z from 'zod'
 
 /*
- * Site analytics (decision 0018): page views, visitors per day and where they came from, counted by SHADE itself.
+ * Site analytics (decision 0017): page views, visitors per day and where they came from, counted by SHADE itself.
  * No cookies, no IP addresses, nothing sent to another company, so no cookie banner is needed for it. On while the
- * plugin is on (decision 0018).
+ * plugin is on (decision 0017).
  */
 
 /** What the site's script sends for one page view. Untrusted. */
@@ -12,7 +12,7 @@ export const AnalyticsHit = z.object({
   path: z.string().max(500),
   /** `document.referrer`, if any. */
   referrer: z.string().max(2000).optional(),
-  /** Another site's key (decision 0018); SHADE's own site sends none. */
+  /** Another site's key (decision 0017); SHADE's own site sends none. */
   site: z.string().max(64).optional(),
   /** The campaign parameters in the page's address, when it has them (AN3): `utm_source`, `utm_medium`, `utm_campaign`. */
   utm: z.object({ source: z.string().max(500).optional(), medium: z.string().max(500).optional(), campaign: z.string().max(500).optional() }).optional(),
@@ -32,7 +32,7 @@ export const AnalyticsEvent = z.object({
   goal: GoalName,
   /** The path of the page it happened on, without query or fragment. */
   path: z.string().max(500),
-  /** Another site's key (decision 0018); SHADE's own site sends none. */
+  /** Another site's key (decision 0017); SHADE's own site sends none. */
   site: z.string().max(64).optional()
 })
 
@@ -41,7 +41,7 @@ export const CreateAnalyticsGoalInput = z.object({ name: GoalName })
 export const AnalyticsQuery = z.object({
   /** How many days back, today included. */
   days: z.coerce.number().int().refine(days => [7, 30, 90].includes(days), 'One of 7, 30 or 90').default(30),
-  /** A registered site's id (decision 0018); SHADE's own site when missing. */
+  /** A registered site's id (decision 0017); SHADE's own site when missing. */
   site: z.uuid().optional()
 })
 
@@ -51,7 +51,7 @@ export const PagePathsQuery = AnalyticsQuery.extend({
   to: z.string().max(500).optional()
 })
 
-/** Another site whose page views SHADE counts (decision 0018). */
+/** Another site whose page views SHADE counts (decision 0017). */
 export interface AnalyticsSite {
   id: string
   name: string

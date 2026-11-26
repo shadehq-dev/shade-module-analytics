@@ -1,5 +1,5 @@
 /**
- * The script other sites include (decision 0018): it reads its own key (`data-site`) and address, and sends each page
+ * The script other sites include (decision 0017): it reads its own key (`data-site`) and address, and sends each page
  * view (with the address's campaign parameters, AN3, the device's class and the page's language, AN5), and each click on an element with `data-goal` (AN2), the way
  * SHADE's own site does: a beacon as text, no cookies, nothing when the browser asks not to be tracked.
  */
