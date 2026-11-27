@@ -24,7 +24,7 @@ export default definePlugin({
   // Its settings hook runs as the plugin itself (SHADE decision 0014), so it asks for the rebuild in its own name.
   uses: ['rebuild.request'],
   // Its head part sends each page view to this instance, without cookies or anything kept about the visitor past the
-  // day (SHADE decision 0017 point 7), so the site asks no consent for it. An owner who prefers to ask anyway switches
+  // day (analytics:0001 point 13), so the site asks no consent for it. An owner who prefers to ask anyway switches
   // on `askConsent`: the category applies then, and the head part waits until the visitor allows it.
   consent: {
     exempt: { reason: 'Counts page views on this instance only: no cookies, no IP address or browser string kept, a visitor recognised for one day.' },

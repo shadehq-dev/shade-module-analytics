@@ -8,7 +8,7 @@ describe('analytics manifest', () => {
     expect(() => validatePlugin(analytics)).not.toThrow()
   })
 
-  it('says why its head part needs no consent, and declares the category an owner may choose to ask for (SHADE decision 0017 points 6 and 7)', () => {
+  it('says why its head part needs no consent, and declares the category an owner may choose to ask for (SHADE decision 0017 point 6, analytics:0001 point 13)', () => {
     expect(folderProblems(analytics, fileURLToPath(new URL('..', import.meta.url)))).toEqual([])
     expect(analytics.consent?.exempt?.reason).toMatch(/no cookies/)
     // The category applies only while the owner's setting asks (`askWhen`), and then gates the head part.

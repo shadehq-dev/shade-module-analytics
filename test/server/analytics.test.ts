@@ -41,7 +41,7 @@ describe('analytics', () => {
 
   const ctx = (role: 'admin' | 'editor' | 'ai' | null = 'admin') => test.ctx(role)
 
-  it('asks for consent only once the owner switches askConsent on (SHADE decision 0017 point 7)', async () => {
+  it('asks for consent only once the owner switches askConsent on (analytics:0001 point 13)', async () => {
     const askWhen = analytics.consent!.askWhen!
     expect(await askWhen(ctx())).toBe(false)
     await updatePluginSettings(ctx(), 'analytics', { values: { askConsent: true } })

@@ -111,7 +111,7 @@ What [Analytics (plugin)](https://docs.shadehq.dev/guide/plugins/analytics) in t
     retention kinds `visitors` (fixed, one day) and `counts` (730 days, at least 90)). One action of its own,
     `analytics.read` (`shared/actions.ts`, granted to `ai`), gating its MCP tools (`mcp`, AN6); no
     `personalData` part: counts, plus the daily hash (pseudonymous, kept for one day at most, not linked to an account).
-    Consent (SHADE decision 0017 point 7): exempt, with the category `statistics` (gating its head part) applying
+    Consent (analytics:0001 point 13): exempt, with the category `statistics` (gating its head part) applying
     while the setting `askConsent` (a toggle, off by default) is on, through `consent.askWhen`; the
     plugin hears `plugins.plugin.settings-changed` in `on` (the `subscribe` capability) and asks for a rebuild when
     that setting changes, as the plugin itself (SHADE delivers the event on its worker, decision 0014), so `uses`
