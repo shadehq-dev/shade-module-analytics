@@ -75,7 +75,7 @@ export default definePlugin({
       { path: '/plugins/analytics/analytics', name: 'analytics', file: 'admin/AnalyticsPage.vue' }
     ],
     sidebar: [
-      { label: 'analytics.sidebar', icon: 'i-lucide-chart-column', to: '/plugins/analytics/analytics', requires: 'content.read' }
+      { label: 'analytics.sidebar', icon: 'i-lucide-chart-column', to: '/plugins/analytics/analytics', requires: 'content.read', section: 'insights' }
     ],
     widgets: [
       {
