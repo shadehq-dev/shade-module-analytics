@@ -107,7 +107,7 @@ const deviceName = (device: string) => ['phone', 'tablet', 'desktop'].includes(d
     </template>
 
     <template #body>
-      <div class="mx-auto flex w-full max-w-4xl flex-col gap-6">
+      <div class="flex w-full flex-col gap-6">
         <PageHeader
           :title="siteName"
           :lead="report && !report.site ? t('analytics.intro') : undefined"
@@ -192,7 +192,7 @@ const deviceName = (device: string) => ['phone', 'tablet', 'desktop'].includes(d
             <SectionLabel as="h3">
               {{ t('analytics.paths.title') }}
             </SectionLabel>
-            <p class="text-sm text-muted">
+            <p class="max-w-[70ch] text-sm text-muted">
               {{ t('analytics.paths.intro') }}
             </p>
             <div v-if="report.paths.length" class="overflow-x-auto">
