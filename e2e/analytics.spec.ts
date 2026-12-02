@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { createTeamMember } from '@shadestack/e2e/helpers'
+import { createTeamMember, openSection } from '@shadestack/e2e/helpers'
 
 /*
  * The admin, against SHADE's test instance with this plugin installed as a package (SHADE's e2e/plugin-config.ts).
@@ -23,7 +23,7 @@ test('counts a page view and shows it', async ({ page }) => {
   expect((await page.request.post('/api/v1/account/analytics/hit', { headers: { 'content-type': 'text/plain', 'account-agent': BROWSER }, data: 'not json' })).status()).toBe(204)
 
   await page.goto('/')
-  await page.getByRole('link', { name: 'Analytics', exact: true }).click()
+  await (await openSection(page, 'Insights')).getByRole('link', { name: 'Analytics', exact: true }).click()
   await expect(page).toHaveURL(/\/plugins\/analytics\/analytics$/)
   await page.getByRole('combobox', { name: 'Period' }).click()
   await page.getByRole('option', { name: 'Last 90 days' }).click()
@@ -205,7 +205,8 @@ test('counts nothing while switched off, and its screen goes', async ({ page }) 
   }).toPass({ timeout: 20_000 })
   expect((await page.request.get('/api/plugins/analytics/report')).status()).toBe(404)
   await page.goto('/')
-  await expect(page.getByRole('navigation').first().getByRole('link', { name: 'Analytics', exact: true })).toHaveCount(0)
+  // Nothing else is in Insights here, so its row goes with the plugin.
+  await expect(page.getByTestId('work-nav').getByRole('button', { name: 'Insights', exact: true })).toHaveCount(0)
 })
 
 test('says so when the other sites cannot be loaded, with a retry', async ({ page }) => {
