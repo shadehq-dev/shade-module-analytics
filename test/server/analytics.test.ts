@@ -369,16 +369,23 @@ describe('analytics', () => {
 
   describe('the public hit route', () => {
     const route = routes.find(candidate => candidate.path === '/hit')!
-    const post = (body: unknown, headers: Record<string, string> = { 'account-agent': FIREFOX }) =>
+    const post = (body: unknown, headers: Record<string, string> = { 'user-agent': FIREFOX }) =>
       route.handler(ctx(null), { params: {}, query: {}, body, headers, ip: '203.0.113.1' })
     const stored = async () => (await test.db.select().from(analyticsDaily)).length + (await test.db.select().from(analyticsSeen)).length + (await test.db.select().from(analyticsReferrers)).length
 
-    it('answers 204 and stores nothing for a malformed or oversized body, or without an account agent', async () => {
+    it('answers 204 and stores nothing for a malformed or oversized body, or without a user agent', async () => {
       for (const body of [undefined, 'not json', 42, { nothing: true }, { path: 'x'.repeat(501) }, { path: '/', referrer: 'x'.repeat(2001) }]) {
         expect(await post(body)).toMatchObject({ status: 204 })
       }
       expect(await post({ path: '/' }, {})).toMatchObject({ status: 204 })
       expect(await stored()).toBe(0)
+    })
+
+    it('drops a bot by its User-Agent header and counts the same hit from a browser', async () => {
+      expect(await post({ path: '/' }, { 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' })).toMatchObject({ status: 204 })
+      expect(await stored()).toBe(0)
+      expect(await post({ path: '/' }, { 'user-agent': FIREFOX })).toMatchObject({ status: 204 })
+      expect((await getAnalytics(ctx(), { days: 7 })).totals.views).toBe(1)
     })
 
     it('counts a well-formed hit (core hands a text/plain beacon over parsed)', async () => {
@@ -477,7 +484,7 @@ describe('analytics', () => {
 
     describe('the public event route', () => {
       const route = routes.find(candidate => candidate.path === '/event')!
-      const post = (body: unknown) => route.handler(ctx(null), { params: {}, query: {}, body, headers: { 'account-agent': FIREFOX }, ip: '203.0.113.1' })
+      const post = (body: unknown) => route.handler(ctx(null), { params: {}, query: {}, body, headers: { 'user-agent': FIREFOX }, ip: '203.0.113.1' })
 
       it('is rate-limited like the hit route', () => {
         expect(route.rateLimit).toEqual(routes.find(candidate => candidate.path === '/hit')!.rateLimit)

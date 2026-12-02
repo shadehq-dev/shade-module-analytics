@@ -8,7 +8,7 @@ import { signIn } from '@shadestack/e2e/helpers'
  * `pnpm test:site` after building SHADE.
  */
 
-// Headless Chrome says so in its account agent, and bots are not counted: browse as an ordinary browser.
+// Headless Chrome says so in its user agent, and bots are not counted: browse as an ordinary browser.
 test.use({ userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36' })
 
 // SHADE's site tests switch a consent banner on; this visitor has chosen already.
