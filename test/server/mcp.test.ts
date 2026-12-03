@@ -16,7 +16,7 @@ describe('the MCP tools', () => {
   })
   afterAll(() => test.close())
   beforeEach(async () => {
-    for (const table of [analyticsDaily, analyticsPaths, analyticsGoalsDaily, analyticsGoals, analyticsSites]) await test.db.delete(table)
+    for (const table of [analyticsDaily, analyticsPaths, analyticsGoalsDaily, analyticsGoals, analyticsSites]) await test.owner.delete(table)
   })
 
   const now = new Date()
@@ -43,12 +43,12 @@ describe('the MCP tools', () => {
   })
 
   it('answer from the counts and change none of them', async () => {
-    await test.db.insert(analyticsDaily).values([{ day: today, path: '', views: 3, visitors: 2 }, { day: today, path: '/contact', views: 3, visitors: 2 }])
-    await test.db.insert(analyticsPaths).values([{ day: today, from: '/vergelijking/wordpress', to: '/contact', views: 2 }, { day: today, from: '/', to: '/developers', views: 1 }])
+    await test.owner.insert(analyticsDaily).values([{ day: today, path: '', views: 3, visitors: 2 }, { day: today, path: '/contact', views: 3, visitors: 2 }])
+    await test.owner.insert(analyticsPaths).values([{ day: today, from: '/vergelijking/wordpress', to: '/contact', views: 2 }, { day: today, from: '/', to: '/developers', views: 1 }])
     await createAnalyticsGoal(test.ctx(), { name: 'get-started' })
-    await test.db.insert(analyticsGoalsDaily).values({ day: today, goal: 'get-started', path: '/', count: 4 })
+    await test.owner.insert(analyticsGoalsDaily).values({ day: today, goal: 'get-started', path: '/', count: 4 })
     const shop = await createAnalyticsSite(test.ctx(), { name: 'Shop', address: 'https://shop.example.org' })
-    const before = JSON.stringify(await Promise.all([analyticsDaily, analyticsPaths, analyticsGoalsDaily, analyticsGoals, analyticsSites].map(table => test.db.select().from(table))))
+    const before = JSON.stringify(await Promise.all([analyticsDaily, analyticsPaths, analyticsGoalsDaily, analyticsGoals, analyticsSites].map(table => test.owner.select().from(table))))
 
     const summary = await run('analytics_summary', { days: 7 }) as { totals: unknown, pages: { path: string }[], sites: unknown[], goals?: unknown }
     expect(summary.totals).toEqual({ views: 3, visitors: 2 })
@@ -63,6 +63,6 @@ describe('the MCP tools', () => {
     expect((await run('analytics_paths', {}) as { pairs: unknown[] }).pairs).toHaveLength(2)
     await expect(run('analytics_paths', { site: '00000000-0000-4000-8000-000000000000' })).rejects.toMatchObject({ code: 'NOT_FOUND' })
 
-    expect(JSON.stringify(await Promise.all([analyticsDaily, analyticsPaths, analyticsGoalsDaily, analyticsGoals, analyticsSites].map(table => test.db.select().from(table))))).toBe(before)
+    expect(JSON.stringify(await Promise.all([analyticsDaily, analyticsPaths, analyticsGoalsDaily, analyticsGoals, analyticsSites].map(table => test.owner.select().from(table))))).toBe(before)
   })
 })
