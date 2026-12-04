@@ -16,7 +16,7 @@ export * from './shared/analytics.ts'
 export default defineModule({
   name: 'analytics',
   version: '0.1.0',
-  shade: '^0.1.0',
+  shade: '^0.1.0-next.0',
   description: 'Page views without cookies: of the site, and of other sites with a script tag.',
   // What it may do (SHADE decision 0011): its public routes (the counter and its script) and the admin's, and hearing
   // its own settings saved (subscribe).
