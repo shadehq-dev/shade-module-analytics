@@ -15,7 +15,7 @@ const days = computed(() => {
   return [7, 30, 90].includes(chosen) ? chosen : 30
 })
 
-const { data: report, status, error, refresh } = await useFetch<AnalyticsReport>('/api/plugins/analytics/report', {
+const { data: report, status, error, refresh } = await useFetch<AnalyticsReport>('/api/packages/analytics/report', {
   query: computed(() => ({ days: days.value }))
 })
 </script>

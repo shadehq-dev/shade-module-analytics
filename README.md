@@ -66,7 +66,7 @@ repository keeps that folder's history; earlier history is in SHADE's repository
 In the SHADE workspace (`shade-workspace`, with this repository at `plugins/analytics`), SHADE's `.env` lists it:
 
 ```
-SHADE_DEV_PLUGINS=../plugins/analytics
+SHADE_DEV_MODULES=../plugins/analytics
 ```
 
 `pnpm dev` in the workspace then loads it as if it were installed: its routes, tables, admin page, texts and its
@@ -90,8 +90,8 @@ pnpm package                                           # dist/analytics-<version
 pnpm exec shade-module sign dist/analytics-<version>.shade-plugin.json --name <key name> --key <private key file>
 ```
 
-An instance installs the signed package on its Modules screen when it trusts the key (`SHADE_TRUSTED_PLUGIN_KEYS`).
-Anyone can build this module from its source and sign it with a key of their own; an instance trusts the keys its operator sets in `SHADE_TRUSTED_PLUGIN_KEYS`, or an admin approves the package.
+An instance installs the signed package on its Modules screen when it trusts the key (`SHADE_TRUSTED_MODULE_KEYS`).
+Anyone can build this module from its source and sign it with a key of their own; an instance trusts the keys its operator sets in `SHADE_TRUSTED_MODULE_KEYS`, or an admin approves the package.
 The country data is SHADE's since batch EB4 (its `pnpm data:countries`, monthly); the screen credits DB-IP with the
 month `ipCountriesMonth()` gives.
 The private key never goes in this repository. Raise `version` in `module.ts` and `package.json` for every release.
@@ -142,7 +142,7 @@ What [Analytics (module)](https://docs.shadehq.dev/guide/plugins/analytics) in t
     `from` or `to` one page). Their handlers read through the services, which check `content.read`.
   - `server/routes.ts`: `POST /hit`, `POST /event` and `GET /script.js` (public, at `/api/v1/account/analytics/…`; the
     script with `crossOrigin: true`), `GET /report`, `GET`/`POST /sites`, `DELETE /sites/:id`, `POST /goals`,
-    `DELETE /goals/:name` (session, at `/api/plugins/analytics/…`). `server/script.ts`: the script other sites include.
+    `DELETE /goals/:name` (session, at `/api/packages/analytics/…`). `server/script.ts`: the script other sites include.
   - `server/starters.ts`: `analytics-counted-button` and `analytics-counted-link`, an `a` with `href` and `data-goal`
     bound to the `link` and `goal` properties.
   - `site/Head.astro` and `site/index.ts`: the head part (`SiteHeadProps`), a beacon to the hit route, and one to the
