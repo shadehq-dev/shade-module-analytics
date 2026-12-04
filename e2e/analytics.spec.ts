@@ -24,7 +24,7 @@ test('counts a page view and shows it', async ({ page }) => {
 
   await page.goto('/')
   await (await openSection(page, 'Insights')).getByRole('link', { name: 'Analytics', exact: true }).click()
-  await expect(page).toHaveURL(/\/plugins\/analytics\/analytics$/)
+  await expect(page).toHaveURL(/\/modules\/analytics\/analytics$/)
   await page.getByRole('combobox', { name: 'Period' }).click()
   await page.getByRole('option', { name: 'Last 90 days' }).click()
   await expect(page.getByTestId('analytics-pages')).toContainText(path)
