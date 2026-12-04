@@ -26,7 +26,7 @@ test('counts a page view without cookies', async ({ page, context }) => {
 
   await signIn(page, admin.email, admin.password, { at: api })
   await expect.poll(async () => {
-    const report = await (await page.request.get(`${api}/api/plugins/analytics/report?days=7`)).json() as { pages: { path: string }[] }
+    const report = await (await page.request.get(`${api}/api/packages/analytics/report?days=7`)).json() as { pages: { path: string }[] }
     return report.pages.map(row => row.path)
   }).toContain('/nieuws')
 })
@@ -41,7 +41,7 @@ test('counts the campaign a visitor arrived with', async ({ page }) => {
 
   await signIn(page, admin.email, admin.password, { at: api })
   await expect.poll(async () => {
-    const report = await (await page.request.get(`${api}/api/plugins/analytics/report?days=7`)).json() as { campaigns: { source: string, medium: string, campaign: string, views: number }[] }
+    const report = await (await page.request.get(`${api}/api/packages/analytics/report?days=7`)).json() as { campaigns: { source: string, medium: string, campaign: string, views: number }[] }
     return report.campaigns.find(row => row.campaign === campaign)
   }).toEqual({ source: 'newsletter', medium: 'email', campaign, views: 1 })
 })
@@ -51,7 +51,7 @@ test('counts the way from one page to the next', async ({ page }) => {
   const { api, admin } = JSON.parse(readFileSync(PREVIEW_FILE, 'utf8')) as { api: string, admin: { email: string, password: string } }
   await signIn(page, admin.email, admin.password, { at: api })
   const before = async () => {
-    const report = await (await page.request.get(`${api}/api/plugins/analytics/report?days=7`)).json() as { paths: { from: string, to: string, views: number }[] }
+    const report = await (await page.request.get(`${api}/api/packages/analytics/report?days=7`)).json() as { paths: { from: string, to: string, views: number }[] }
     return report.paths.find(row => row.from === '/' && row.to === '/nieuws')?.views ?? 0
   }
   const start = await before()
@@ -75,7 +75,7 @@ test('counts a visit to a page that does not exist, and the device', async ({ pa
 
   await signIn(page, admin.email, admin.password, { at: api })
   await expect.poll(async () => {
-    const report = await (await page.request.get(`${api}/api/plugins/analytics/report?days=7`)).json() as { notFound: { path: string }[], devices: { device: string }[], pages: { path: string }[] }
+    const report = await (await page.request.get(`${api}/api/packages/analytics/report?days=7`)).json() as { notFound: { path: string }[], devices: { device: string }[], pages: { path: string }[] }
     return { notFound: report.notFound.some(row => row.path === missing), counted: report.pages.some(row => row.path === missing), desktop: report.devices.some(row => row.device === 'desktop') }
   }).toEqual({ notFound: true, counted: false, desktop: true })
 })
@@ -86,7 +86,7 @@ test('counts a goal when an element with data-goal is clicked', async ({ page })
   const { api, admin } = JSON.parse(readFileSync(PREVIEW_FILE, 'utf8')) as { api: string, admin: { email: string, password: string } }
   const goal = `clicked-${Date.now()}`
   await signIn(page, admin.email, admin.password, { at: api })
-  expect((await page.request.post(`${api}/api/plugins/analytics/goals`, { data: { name: goal } })).ok()).toBe(true)
+  expect((await page.request.post(`${api}/api/packages/analytics/goals`, { data: { name: goal } })).ok()).toBe(true)
 
   await page.goto('/nieuws')
   await page.evaluate((name) => {
@@ -100,7 +100,7 @@ test('counts a goal when an element with data-goal is clicked', async ({ page })
   await event
 
   await expect.poll(async () => {
-    const report = await (await page.request.get(`${api}/api/plugins/analytics/report?days=7`)).json() as { goals: { name: string, count: number, pages: { path: string }[] }[] }
+    const report = await (await page.request.get(`${api}/api/packages/analytics/report?days=7`)).json() as { goals: { name: string, count: number, pages: { path: string }[] }[] }
     const counted = report.goals.find(row => row.name === goal)
     return counted && { count: counted.count, pages: counted.pages.map(row => row.path) }
   }).toEqual({ count: 1, pages: ['/nieuws'] })

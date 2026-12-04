@@ -56,7 +56,7 @@ part that needs consent waits for it through core's banner.
     and managing `settings.update` (core actions).
 12. **Its screen** (`/plugins/analytics/analytics`, a sidebar entry for those with `content.read`): totals, a daily
     chart, the top pages and the top referrers over 7, 30 or 90 days, one site at a time. The team's routes for it are
-    the plugin's session routes under `/api/plugins/analytics/…` (`/report`, `/sites`).
+    the plugin's session routes under `/api/packages/analytics/…` (`/report`, `/sites`).
 13. **Its legal basis** (16 November 2026, batch B3d, Dimitri). SHADE's position: counting needs no consent under the
     Telecommunicatiewet, article 11.7a, the Dutch form of the ePrivacy Directive's article 5(3), because nothing is
     stored on or read from the visitor's device: no cookie, no local storage, and the request is one the page makes

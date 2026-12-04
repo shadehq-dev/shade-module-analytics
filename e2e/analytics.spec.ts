@@ -6,7 +6,7 @@ import { createTeamMember, openSection } from '@shadestack/e2e/helpers'
  * Run with `pnpm test:e2e` after building SHADE. The module is switched on like any module.
  */
 test.beforeEach(async ({ page }) => {
-  expect((await page.request.put('/api/plugins/catalog/analytics/enabled', { data: { enabled: true } })).ok()).toBe(true)
+  expect((await page.request.put('/api/packages/catalog/analytics/enabled', { data: { enabled: true } })).ok()).toBe(true)
 })
 
 const BROWSER = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/605.1.15 Version/18.0 Safari/605.1.15'
@@ -62,7 +62,7 @@ test('shows the campaigns page views arrived with', async ({ page }) => {
 test('shows from which page of a site visitors went to which', async ({ page }) => {
   const stamp = Date.now()
   const origin = `https://docs-${stamp}.example.test`
-  const site = await (await page.request.post('/api/plugins/analytics/sites', { data: { name: `Docs ${stamp}`, address: origin } })).json() as { id: string, key: string }
+  const site = await (await page.request.post('/api/packages/analytics/sites', { data: { name: `Docs ${stamp}`, address: origin } })).json() as { id: string, key: string }
   const sent = await page.request.post('/api/v1/account/analytics/hit', {
     headers: { 'content-type': 'text/plain', 'user-agent': BROWSER, 'origin': origin },
     data: JSON.stringify({ path: '/contact', referrer: `${origin}/compare/wordpress`, site: site.key })
@@ -74,7 +74,7 @@ test('shows from which page of a site visitors went to which', async ({ page }) 
   await page.getByRole('option', { name: `Docs ${stamp}` }).click()
   const row = page.getByTestId('analytics-paths').getByRole('row').filter({ hasText: '/compare/wordpress' })
   await expect(row.getByRole('cell')).toHaveText(['/compare/wordpress', '/contact', '1'])
-  expect((await page.request.delete(`/api/plugins/analytics/sites/${site.id}`)).ok()).toBe(true)
+  expect((await page.request.delete(`/api/packages/analytics/sites/${site.id}`)).ok()).toBe(true)
 })
 
 /*
@@ -198,12 +198,12 @@ test('lists its retention periods with SHADE’s, the visitors’ fixed at one d
 
 test('counts nothing while switched off, and its screen goes', async ({ page }) => {
   // Switching off keeps the counts, so the name is confirmed (as on the Modules screen).
-  expect((await page.request.post('/api/plugins/catalog/analytics/turn-off')).ok()).toBe(true)
+  expect((await page.request.post('/api/packages/catalog/analytics/turn-off')).ok()).toBe(true)
   await expect(async () => {
     const sent = await page.request.post('/api/v1/account/analytics/hit', { headers: { 'content-type': 'text/plain', 'user-agent': BROWSER }, data: JSON.stringify({ path: '/' }) })
     expect(sent.status()).toBe(404)
   }).toPass({ timeout: 20_000 })
-  expect((await page.request.get('/api/plugins/analytics/report')).status()).toBe(404)
+  expect((await page.request.get('/api/packages/analytics/report')).status()).toBe(404)
   await page.goto('/')
   // Nothing else is in Insights here, so its row goes with the module.
   await expect(page.getByTestId('work-nav').getByRole('button', { name: 'Insights', exact: true })).toHaveCount(0)
@@ -211,7 +211,7 @@ test('counts nothing while switched off, and its screen goes', async ({ page }) 
 
 test('says so when the other sites cannot be loaded, with a retry', async ({ page }) => {
   let failing = true
-  await page.route('**/api/plugins/analytics/sites', route => (failing && route.request().method() === 'GET' ? route.fulfill({ status: 500, json: { error: { code: 'INTERNAL', message: 'Something went wrong' } } }) : route.fallback()))
+  await page.route('**/api/packages/analytics/sites', route => (failing && route.request().method() === 'GET' ? route.fulfill({ status: 500, json: { error: { code: 'INTERNAL', message: 'Something went wrong' } } }) : route.fallback()))
   await page.goto('/plugins/analytics/analytics')
   const card = page.getByTestId('analytics-sites')
   await expect(card.getByRole('alert')).toContainText('This could not be loaded.')
@@ -225,7 +225,7 @@ test('says so when the other sites cannot be loaded, with a retry', async ({ pag
 
 test('says so when the browser refuses to copy a script tag', async ({ page }) => {
   const stamp = Date.now()
-  expect((await page.request.post('/api/plugins/analytics/sites', { data: { name: `Refused ${stamp}`, address: `https://refused-${stamp}.example.test/` } })).ok()).toBe(true)
+  expect((await page.request.post('/api/packages/analytics/sites', { data: { name: `Refused ${stamp}`, address: `https://refused-${stamp}.example.test/` } })).ok()).toBe(true)
   // A browser without the clipboard permission (or on an http address) refuses.
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new DOMException('Write permission denied.', 'NotAllowedError')) } })

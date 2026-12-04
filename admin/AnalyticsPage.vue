@@ -17,15 +17,15 @@ useSeoMeta({ title: () => t('analytics.title') })
 const days = ref<7 | 30 | 90>(30)
 /** `own` for SHADE's own site, else a registered site's id. */
 const site = ref('own')
-const { data: report, error, status, refresh } = await useFetch<AnalyticsReport>('/api/plugins/analytics/report', { query: computed(() => ({ days: days.value, ...(site.value === 'own' ? {} : { site: site.value }) })) })
-const { data: sites, error: sitesError, refresh: refreshSites } = await useFetch<AnalyticsSite[]>('/api/plugins/analytics/sites', { default: () => [] })
+const { data: report, error, status, refresh } = await useFetch<AnalyticsReport>('/api/packages/analytics/report', { query: computed(() => ({ days: days.value, ...(site.value === 'own' ? {} : { site: site.value }) })) })
+const { data: sites, error: sitesError, refresh: refreshSites } = await useFetch<AnalyticsSite[]>('/api/packages/analytics/sites', { default: () => [] })
 const siteItems = computed(() => [{ label: t('analytics.sites.own'), value: 'own' }, ...sites.value.map(item => ({ label: item.name, value: item.id }))])
 
 const adding = ref(false)
 const newSite = reactive({ name: '', address: '' })
 async function addSite() {
   try {
-    const created = await $fetch<AnalyticsSite>('/api/plugins/analytics/sites', { method: 'POST', body: { ...newSite } })
+    const created = await $fetch<AnalyticsSite>('/api/packages/analytics/sites', { method: 'POST', body: { ...newSite } })
     adding.value = false
     Object.assign(newSite, { name: '', address: '' })
     await refreshSites()
@@ -37,7 +37,7 @@ async function addSite() {
 const { run: removeSite } = useConfirmedAction<AnalyticsSite>({
   confirm: item => ({ title: t('analytics.sites.removeTitle', { name: item.name }), description: t('analytics.sites.removeDescription'), confirmLabel: t('analytics.sites.delete'), danger: true }),
   request: async (item) => {
-    await $fetch(`/api/plugins/analytics/sites/${item.id}`, { method: 'DELETE' })
+    await $fetch(`/api/packages/analytics/sites/${item.id}`, { method: 'DELETE' })
     if (site.value === item.id) site.value = 'own'
   },
   done: item => t('analytics.sites.removed', { name: item.name }),
@@ -61,7 +61,7 @@ const addingGoal = ref(false)
 const newGoal = ref('')
 async function addGoal() {
   try {
-    const created = await $fetch<{ name: string }>('/api/plugins/analytics/goals', { method: 'POST', body: { name: newGoal.value } })
+    const created = await $fetch<{ name: string }>('/api/packages/analytics/goals', { method: 'POST', body: { name: newGoal.value } })
     addingGoal.value = false
     newGoal.value = ''
     await refresh()
@@ -73,7 +73,7 @@ async function addGoal() {
 const { run: removeGoal } = useConfirmedAction<string>({
   confirm: name => ({ title: t('analytics.goals.removeTitle', { name }), description: t('analytics.goals.removeDescription'), confirmLabel: t('analytics.goals.delete'), danger: true }),
   request: async (name) => {
-    await $fetch(`/api/plugins/analytics/goals/${encodeURIComponent(name)}`, { method: 'DELETE' })
+    await $fetch(`/api/packages/analytics/goals/${encodeURIComponent(name)}`, { method: 'DELETE' })
   },
   done: name => t('analytics.goals.removed', { name }),
   failed: () => t('analytics.goals.removeFailed'),
