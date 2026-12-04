@@ -102,7 +102,7 @@ See *Writing a module* in the SHADE docs, and *Analytics* for what it does.
 
 Keep this section true in the same pull request as the code it describes.
 
-What [Analytics (module)](https://docs.shadehq.dev/guide/plugins/analytics) in the docs is made of in the code, and its tests.
+What [Analytics (module)](https://docs.shadehq.dev/guide/modules/analytics) in the docs is made of in the code, and its tests.
 
 ### Code
 
