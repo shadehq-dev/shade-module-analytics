@@ -44,7 +44,7 @@ export default defineModule({
   // The site's pages carry the banner and the head part as built, so a change of askConsent rebuilds them, as switching
   // the module on or off does.
   on: {
-    'plugins.plugin.settings-changed': async (ctx, event) => {
+    'packages.module.settings-changed': async (ctx, event) => {
       const { plugin, changed } = event.data
       if (plugin === 'analytics' && changed.includes('askConsent')) requestRebuild(ctx, 'Asking for consent changed')
     }

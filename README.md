@@ -113,7 +113,7 @@ What [Analytics (module)](https://docs.shadehq.dev/guide/plugins/analytics) in t
     `personalData` part: counts, plus the daily hash (pseudonymous, kept for one day at most, not linked to an account).
     Consent (analytics:0001 point 13): exempt, with the category `statistics` (gating its head part) applying
     while the setting `askConsent` (a toggle, off by default) is on, through `consent.askWhen`; the
-    module hears `plugins.plugin.settings-changed` in `on` (the `subscribe` capability) and asks for a rebuild when
+    module hears `packages.module.settings-changed` in `on` (the `subscribe` capability) and asks for a rebuild when
     that setting changes, as the module itself (SHADE delivers the event on its worker, decision 0014), so `uses`
     lists `rebuild.request`. Its starters through
     `contributes.website.starters` (`@shadestack/module-website` an optional peer, so it runs without it).
