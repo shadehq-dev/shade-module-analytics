@@ -1,9 +1,9 @@
 ---
-import type { SiteHeadProps } from '@shadestack/plugin-sdk/site'
+import type { SiteHeadProps } from '@shadestack/module-sdk/site'
 
 type Props = SiteHeadProps
 
-// In every page's <head> while the plugin is on (decision 0017); never in the editors' preview of drafts.
+// In every page's <head> while the module is on (decision 0017); never in the editors' preview of drafts.
 const { accountApiUrl, locale, preview } = Astro.props
 ---
 {!preview && (

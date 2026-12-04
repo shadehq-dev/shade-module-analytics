@@ -1,11 +1,11 @@
 import { and, eq, gte } from 'drizzle-orm'
-import { localParts, readSiteSettings, type ServiceContext } from '@shadestack/plugin-sdk/server'
+import { localParts, readSiteSettings, type ServiceContext } from '@shadestack/module-sdk/server'
 import { analyticsDaily } from '../server/analytics.sql.ts'
 import { recordHit } from '../server/analytics.ts'
 
 /*
  * Development only: sample page views for a local instance's screenshots (the SHADE workspace's `pnpm
- * screenshots:sample`). Never imported by plugin.ts, so not in the plugin's package. Each view is counted the way a
+ * screenshots:sample`). Never imported by module.ts, so not in the module's package. Each view is counted the way a
  * visitor's is, through `recordHit`, on the day it is dated: the daily totals per page and the site's total (the
  * `path=''` rows the dashboard reads) come out as they would. No row is written directly.
  */
@@ -32,7 +32,7 @@ function numbers(seed: number) {
  * Page views on SHADE's own site for each of the `days` days before today (in the site's time zone): a few dozen
  * visitors a day, more on weekdays, each opening one to three of `paths` (the site's own pages: others are not
  * counted), some coming from a search engine. A day that already has views is left alone, so a second run adds
- * nothing. `ctx`: this plugin's context. Answers how many views it counted.
+ * nothing. `ctx`: this module's context. Answers how many views it counted.
  */
 export async function seedSampleViews(ctx: ServiceContext, options: { paths: readonly string[], days?: number }, now = new Date()): Promise<{ days: number, views: number }> {
   const { timeZone } = await readSiteSettings(ctx.db)

@@ -1,12 +1,12 @@
 import { fileURLToPath } from 'node:url'
 import { and, eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { runQueuedJobs, tables, testInstance, updatePluginSettings, type TestInstance } from '@shadestack/plugin-sdk/testing'
-import analytics from '../../plugin.ts'
+import { runQueuedJobs, tables, testInstance, updateModuleSettings, type TestInstance } from '@shadestack/module-sdk/testing'
+import analytics from '../../module.ts'
 import { analyticsBreakdowns, analyticsCampaigns, analyticsDaily, analyticsGoals, analyticsGoalsDaily, analyticsPaths, analyticsReferrers, analyticsSeen, analyticsSites } from '../../server/analytics.sql.ts'
 import { campaignOf, createAnalyticsGoal, createAnalyticsSite, deleteAnalyticsGoal, deleteAnalyticsSite, getAnalytics, listAnalyticsSites, MAX_BREAKDOWN_VALUES_PER_DAY, MAX_CAMPAIGNS_PER_DAY, MAX_GOAL_PAGES_PER_DAY, MAX_GOALS, MAX_PAGE_PAIRS_PER_DAY, MAX_PATHS_PER_DAY, MAX_REFERRERS_PER_DAY, OTHER, recordEvent, recordHit } from '../../server/analytics.ts'
 import { routes } from '../../server/routes.ts'
-import { holdLock, outcomeOf, stubIpCountries, untilWaiting } from '@shadestack/plugin-sdk/testing'
+import { holdLock, outcomeOf, stubIpCountries, untilWaiting } from '@shadestack/module-sdk/testing'
 import { COUNTRY_DATA } from '../testing/fixtures/countries.ts'
 
 // The test country data instead of the shipped month's (203.0.113.0/24, the tests' addresses, is NL there).
@@ -20,7 +20,7 @@ describe('analytics', () => {
   beforeAll(async () => {
     stubIpCountries(COUNTRY_DATA)
     // Its tables come from its own migrations, as when an instance loads it.
-    test = await testInstance([analytics], { pluginDirs: { analytics: fileURLToPath(new URL('../..', import.meta.url)) } })
+    test = await testInstance([analytics], { moduleDirs: { analytics: fileURLToPath(new URL('../..', import.meta.url)) } })
   })
   afterAll(() => {
     stubIpCountries(null)
@@ -44,9 +44,9 @@ describe('analytics', () => {
   it('asks for consent only once the owner switches askConsent on (analytics:0001 point 13)', async () => {
     const askWhen = analytics.consent!.askWhen!
     expect(await askWhen(ctx())).toBe(false)
-    await updatePluginSettings(ctx(), 'analytics', { values: { askConsent: true } })
+    await updateModuleSettings(ctx(), 'analytics', { values: { askConsent: true } })
     expect(await askWhen(ctx())).toBe(true)
-    await updatePluginSettings(ctx(), 'analytics', { values: { askConsent: false } })
+    await updateModuleSettings(ctx(), 'analytics', { values: { askConsent: false } })
     expect(await askWhen(ctx())).toBe(false)
   })
 
@@ -55,10 +55,10 @@ describe('analytics', () => {
     await runQueuedJobs(test.ctx('admin'))
     const reasons: string[] = []
     const watched = test.ctx('admin', { extra: { rebuild: { request: (reason: string) => { reasons.push(reason) }, flush: async () => {} } } })
-    // It hears the save in `on` on the worker, as the plugin itself (SHADE decision 0014).
-    await updatePluginSettings(watched, 'analytics', { values: { askConsent: true } })
+    // It hears the save in `on` on the worker, as the module itself (SHADE decision 0014).
+    await updateModuleSettings(watched, 'analytics', { values: { askConsent: true } })
     await runQueuedJobs(watched)
-    await updatePluginSettings(watched, 'analytics', { values: { askConsent: false } })
+    await updateModuleSettings(watched, 'analytics', { values: { askConsent: false } })
     await runQueuedJobs(watched)
     expect(reasons).toEqual(['analytics: Asking for consent changed', 'analytics: Asking for consent changed'])
   })

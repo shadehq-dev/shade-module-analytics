@@ -1,7 +1,7 @@
 /**
- * Permissions of the analytics plugin. Its screen and routes are read with the core action `content.read` and managed
+ * Permissions of the analytics module. Its screen and routes are read with the core action `content.read` and managed
  * with `settings.update`; its MCP tools (AN6) are gated by its own read action, since a tool safe for the AI needs an
- * action the plugin grants to `ai` (SHADE decision 0010). Their handlers check `content.read` as the screen does.
+ * action the module grants to `ai` (SHADE decision 0010). Their handlers check `content.read` as the screen does.
  *
  * Each action with its classes (decision 0010 point 4): none.
  */
@@ -10,7 +10,7 @@ export const ANALYTICS_ACTIONS = {
   'analytics.read': []
 } as const
 
-declare module '@shadestack/plugin-sdk/shared' {
+declare module '@shadestack/module-sdk/shared' {
   interface ActionRegistry {
     'analytics.read': true
   }

@@ -1,4 +1,4 @@
-import { createdAt, id, teamMemberReference } from '@shadestack/plugin-sdk/server'
+import { createdAt, id, teamMemberReference } from '@shadestack/module-sdk/server'
 import { date, index, integer, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 
 /*

@@ -8,6 +8,6 @@
 // 203.0.113.0,203.0.113.255,NL
 // 2001:200::,2001:200:ffff:ffff:ffff:ffff:ffff:ffff,JP
 // 2a02:a400::,2a02:a4ff:ffff:ffff:ffff:ffff:ffff:ffff,NL
-import type { IpCountryData } from '@shadestack/plugin-sdk/testing'
+import type { IpCountryData } from '@shadestack/module-sdk/testing'
 
 export const COUNTRY_DATA: IpCountryData = {"month":"2026-11","countries":"AUCNFRJPNLZZ","v4":"H4sIAAAAAAACCuNgaGho4ADDD//ZwexHjQd4GphYGRhZmVhZWAHcRSQ0IQAAAA==","v6":"H4sIAAAAAAACCmNlaACBAwcaFEC0AIj4sP9FAxdYWIGVmZWFFQBJnUt7JAAAAA=="}

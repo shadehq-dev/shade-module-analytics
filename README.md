@@ -2,16 +2,16 @@
 
 # Analytics
 
-A SHADE plugin (`analytics`): page views of the website, and of other sites the business registers, counted by SHADE
+A SHADE module (`analytics`): page views of the website, and of other sites the business registers, counted by SHADE
 itself. No cookies, no IP addresses stored, nothing shared with another company, so no cookie banner is needed for
 it; a visitor is recognised within one day only (by a daily hash of IP address and browser: pseudonymous, kept at most one day, not linked to an account), and browsers that ask not to be tracked are not counted (decision
-0017). It uses SHADE only through `@shadestack/plugin-sdk`, and works with SHADE `^0.1.0`.
+0017). It uses SHADE only through `@shadestack/module-sdk`, and works with SHADE `^0.1.0`.
 
-Until October 2026 it was part of SHADE's core (`shade/features/analytics`); decision 0017 made it a plugin. This
+Until October 2026 it was part of SHADE's core (`shade/features/analytics`); decision 0017 made it a module. This
 repository keeps that folder's history; earlier history is in SHADE's repository.
 
 ## What it does
-- **Counting**: while the plugin is on, its site part's head (`site/Head.astro`) sends each page view of the site as
+- **Counting**: while the module is on, its site part's head (`site/Head.astro`) sends each page view of the site as
   a beacon to `POST /api/v1/account/analytics/hit` (rate-limited per IP). Only addresses the site has count, and when the
   request names an origin it must be the site's (`siteUrl`). Per site and day at most 2,000 distinct paths and 500
   referrer hosts are stored; the rest is added to one `(other)` row, so totals still add up. The caps keep the tables
@@ -32,7 +32,7 @@ repository keeps that folder's history; earlier history is in SHADE's repository
   - `device`: `phone`, `tablet` or `desktop`, worked out in the browser (a coarse pointer is a phone below a 600 px
     short side of the screen, else a tablet; a fine pointer a desktop); only the class is sent.
   - `country`: the two-letter code of the request's IP address, looked up on the instance in DB-IP's IP to Country
-    Lite (CC BY 4.0), which SHADE ships (`countryOfIp` in the plugin SDK, decision 0002 point 21.3); the address is not kept. `ZZ` and unknown addresses
+    Lite (CC BY 4.0), which SHADE ships (`countryOfIp` in the module SDK, decision 0002 point 21.3); the address is not kept. `ZZ` and unknown addresses
     count nothing. Without data (`month: null`) no countries are counted, and the screen says so.
   - `language`: the page's language (the head part's `locale`, other sites' `<html lang>`) and the visitor's
     preferred one (the first of `Accept-Language`), both as primary codes, stored as `en>de`; at most 200 pairs a day.
@@ -70,7 +70,7 @@ SHADE_DEV_PLUGINS=../plugins/analytics
 ```
 
 `pnpm dev` in the workspace then loads it as if it were installed: its routes, tables, admin page, texts and its
-head part (in `astro dev` too). Switch it on under *Plugins* in the admin.
+head part (in `astro dev` too). Switch it on under *Modules* in the admin.
 
 ```
 pnpm test        # its tests, its texts in both languages included (the service tests need SHADE_TEST_DATABASE_URL)
@@ -87,36 +87,36 @@ and `shade/apps/api`), Postgres (`SHADE_TEST_DATABASE_URL`) and Redis (SHADE's t
 ## Releasing it
 ```
 pnpm package                                           # dist/analytics-<version>.shade-plugin.json
-pnpm exec shade-plugin sign dist/analytics-<version>.shade-plugin.json --name <key name> --key <private key file>
+pnpm exec shade-module sign dist/analytics-<version>.shade-plugin.json --name <key name> --key <private key file>
 ```
 
-An instance installs the signed package on its Plugins screen when it trusts the key (`SHADE_TRUSTED_PLUGIN_KEYS`).
-Anyone can build this plugin from its source and sign it with a key of their own; an instance trusts the keys its operator sets in `SHADE_TRUSTED_PLUGIN_KEYS`, or an admin approves the package.
+An instance installs the signed package on its Modules screen when it trusts the key (`SHADE_TRUSTED_PLUGIN_KEYS`).
+Anyone can build this module from its source and sign it with a key of their own; an instance trusts the keys its operator sets in `SHADE_TRUSTED_PLUGIN_KEYS`, or an admin approves the package.
 The country data is SHADE's since batch EB4 (its `pnpm data:countries`, monthly); the screen credits DB-IP with the
 month `ipCountriesMonth()` gives.
-The private key never goes in this repository. Raise `version` in `plugin.ts` and `package.json` for every release.
+The private key never goes in this repository. Raise `version` in `module.ts` and `package.json` for every release.
 
-See *Writing a plugin* in the SHADE docs, and *Analytics* for what it does.
+See *Writing a module* in the SHADE docs, and *Analytics* for what it does.
 
 ## Code and tests
 
 Keep this section true in the same pull request as the code it describes.
 
-What [Analytics (plugin)](https://docs.shadehq.dev/guide/plugins/analytics) in the docs is made of in the code, and its tests.
+What [Analytics (module)](https://docs.shadehq.dev/guide/plugins/analytics) in the docs is made of in the code, and its tests.
 
 ### Code
 
 - Paths are from this repository's root.
-  - `plugin.ts`: manifest (its six tables and migrations, routes, admin page and sidebar entry with `content.read`,
+  - `module.ts`: manifest (its six tables and migrations, routes, admin page and sidebar entry with `content.read`,
     retention kinds `visitors` (fixed, one day) and `counts` (730 days, at least 90)). One action of its own,
     `analytics.read` (`shared/actions.ts`, granted to `ai`), gating its MCP tools (`mcp`, AN6); no
     `personalData` part: counts, plus the daily hash (pseudonymous, kept for one day at most, not linked to an account).
     Consent (analytics:0001 point 13): exempt, with the category `statistics` (gating its head part) applying
     while the setting `askConsent` (a toggle, off by default) is on, through `consent.askWhen`; the
-    plugin hears `plugins.plugin.settings-changed` in `on` (the `subscribe` capability) and asks for a rebuild when
-    that setting changes, as the plugin itself (SHADE delivers the event on its worker, decision 0014), so `uses`
+    module hears `plugins.plugin.settings-changed` in `on` (the `subscribe` capability) and asks for a rebuild when
+    that setting changes, as the module itself (SHADE delivers the event on its worker, decision 0014), so `uses`
     lists `rebuild.request`. Its starters through
-    `contributes.website.starters` (`@shadestack/plugin-website` an optional peer, so it runs without it).
+    `contributes.website.starters` (`@shadestack/module-website` an optional peer, so it runs without it).
   - `shared/analytics.ts`: `AnalyticsHit` (`{ path, referrer?, site?, utm? }`), `AnalyticsEvent` (`{ goal, path, site? }`),
     `GoalName`, `AnalyticsQuery` (`days` 7/30/90, default 30; `site`), `CreateAnalyticsSiteInput`,
     `CreateAnalyticsGoalInput`, `AnalyticsReport` (with `goals`: each defined goal's count, counts per day and top 10
@@ -125,7 +125,7 @@ What [Analytics (plugin)](https://docs.shadehq.dev/guide/plugins/analytics) in t
     needs `ctx.vault`), `recordEvent(ctx, event, { userAgent, origin? }, now?)` (public, NOT_FOUND for a goal not
     defined), both counting where `sourceOf` says (the site, the path, the origin check); `getAnalytics(ctx, query,
     now?)`, `listAnalyticsSites`, `createAnalyticsSite`, `deleteAnalyticsSite` (counts deleted too),
-    `createAnalyticsGoal` (`MAX_GOALS`), `deleteAnalyticsGoal` (its counts deleted too). Counting runs while the plugin
+    `createAnalyticsGoal` (`MAX_GOALS`), `deleteAnalyticsGoal` (its counts deleted too). Counting runs while the module
     is on: its routes and head part go with its switch.
   - `server/analytics.sql.ts`: tables `analytics_sites`, `analytics_daily` (key site + day + path; path `''` is the
     whole site, site `''` SHADE's own), `analytics_seen` (key site + day + hash + path), `analytics_referrers` (key
@@ -148,13 +148,13 @@ What [Analytics (plugin)](https://docs.shadehq.dev/guide/plugins/analytics) in t
   - `site/Head.astro` and `site/index.ts`: the head part (`SiteHeadProps`), a beacon to the hit route, and one to the
     event route for each click on a `data-goal` element; not in previews.
   - `admin/AnalyticsPage.vue` and `admin/locales/{en,nl,errors.nl}.json`.
-- In SHADE: nothing of it. Core dropped the tables it had (and the old `service_settings` row) when analytics left; the plugin's own
-  migration creates them. `analytics` is among the plugin names
-  core never uses (`scripts/plugin-names.mjs`).
+- In SHADE: nothing of it. Core dropped the tables it had (and the old `service_settings` row) when analytics left; the module's own
+  migration creates them. `analytics` is among the module names
+  core never uses (`scripts/installed-module-names.mjs`).
 
 ### Tests
 
-- `test/server/analytics.test.ts` (Postgres, the plugin loaded with its migrations): views and daily visitors are counted,
+- `test/server/analytics.test.ts` (Postgres, the module loaded with its migrations): views and daily visitors are counted,
   query and fragment are stripped, a visitor is new again the next day, older hashes stay until the purge deletes them, no IP is stored,
   links from the site itself are not referrers; bots, `/preview`, `/account` and non-paths are ignored; a 12-day
   period is refused; only paths the site has are counted once it knows them; another site registered with a key
@@ -175,7 +175,7 @@ What [Analytics (plugin)](https://docs.shadehq.dev/guide/plugins/analytics) in t
   country (the test data, `test/testing/fixtures/countries.ts`, given to SHADE's lookup with `stubIpCountries`) and language pair, apart from each other, nothing
   of the address kept; a path the site lacks counted as not found and nothing else, once it knows its paths; per
   site, deleted with it; caps; the purge. The script test: the device class and the page's language, nothing else of the screen.
-- `test/plugin.test.ts`: the manifest passes the loader's checks; its texts in English and Dutch; exempt, with the
+- `test/module.test.ts`: the manifest passes the loader's checks; its texts in English and Dutch; exempt, with the
   `statistics` category, its head gate, `askWhen` and the `askConsent` toggle.
 - `test/server/mcp.test.ts` (Postgres): the tools are `safe-for-ai`, read-only and gated by `analytics.read`
   (granted to `ai`), the manifest passes the loader's checks; each refuses an actor without `content.read`; they answer
@@ -187,12 +187,12 @@ What [Analytics (plugin)](https://docs.shadehq.dev/guide/plugins/analytics) in t
   browser: without `data-site` it sends nothing; a click on a `data-goal` element or inside one sends the goal with
   the path and key, a middle click too, a right click not; with Do Not Track nothing is sent or listened to.
 - `test/server/analytics.test.ts` also: `askWhen` follows `askConsent`, and changing it asks for a rebuild.
-- `e2e/analytics.spec.ts` (SHADE's test instance with the plugin installed): a hit shown on the screen over 90 days
+- `e2e/analytics.spec.ts` (SHADE's test instance with the module installed): a hit shown on the screen over 90 days
   with its referrer; a goal added on the Goals card, counted with its page and day, refused before it is defined and
   after it is stopped; another site added, its script loadable cross-origin, a hit from its origin counted and one from
   elsewhere not; its retention periods on the Settings screen; switched off, the hit route and the screen are gone;
   other sites that fail to load show an error with a retry (not an empty list), and a refused copy says so.
-- `e2e/site/analytics.spec.ts` (SHADE's built site with the plugin on): the head part sends the beacon, sets no
+- `e2e/site/analytics.spec.ts` (SHADE's built site with the module on): the head part sends the beacon, sets no
   cookies, and the page shows up in the report; a click on a button inside a `data-goal` element counts that goal on
   the page.
 
@@ -201,7 +201,7 @@ What [Analytics (plugin)](https://docs.shadehq.dev/guide/plugins/analytics) in t
 Facts the guide used to give, kept here for developers.
 
 - The other-sites script tag is `<script defer src="https://<shade-api>/api/v1/account/analytics/script.js"
-  data-site="site_…"></script>`. The site's head part (rendered for the plugins that are on,
+  data-site="site_…"></script>`. The site's head part (rendered for the modules that are on,
   `PublishedSiteData.plugins`; left out of previews) does nothing when `navigator.doNotTrack === '1'` or
   `navigator.globalPrivacyControl` is set; otherwise it sends one `navigator.sendBeacon` to `<account
   API>/api/v1/account/analytics/hit` with `{ path: location.pathname, referrer: document.referrer, utm? }` as plain text (so no
