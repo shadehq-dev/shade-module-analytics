@@ -3,7 +3,7 @@ import * as z from 'zod'
 /*
  * Site analytics (decision 0017): page views, visitors per day and where they came from, counted by SHADE itself.
  * No cookies, no IP addresses, nothing sent to another company, so no cookie banner is needed for it. On while the
- * plugin is on (decision 0017).
+ * module is on (decision 0017).
  */
 
 /** What the site's script sends for one page view. Untrusted. */
@@ -92,7 +92,7 @@ export interface AnalyticsReport {
   devices: { device: string, views: number }[]
   /**
    * Page views by country (AN5), top 20: the two-letter code from DB-IP's IP to Country Lite, of the month
-   * `countryData` names (null: the plugin has no country data, so none are counted).
+   * `countryData` names (null: the module has no country data, so none are counted).
    */
   countries: { country: string, views: number }[]
   countryData: string | null

@@ -1,8 +1,8 @@
 import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { localParts } from '@shadestack/plugin-sdk/server'
-import { testInstance, validatePlugin, type TestInstance } from '@shadestack/plugin-sdk/testing'
-import analytics from '../../plugin.ts'
+import { localParts } from '@shadestack/module-sdk/server'
+import { testInstance, validateModule, type TestInstance } from '@shadestack/module-sdk/testing'
+import analytics from '../../module.ts'
 import { analyticsDaily, analyticsGoals, analyticsGoalsDaily, analyticsPaths, analyticsSites } from '../../server/analytics.sql.ts'
 import { createAnalyticsGoal, createAnalyticsSite } from '../../server/analytics.ts'
 import { analyticsTools } from '../../server/mcp.ts'
@@ -12,7 +12,7 @@ describe('the MCP tools', () => {
   let test: TestInstance
 
   beforeAll(async () => {
-    test = await testInstance([analytics], { pluginDirs: { analytics: fileURLToPath(new URL('../..', import.meta.url)) } })
+    test = await testInstance([analytics], { moduleDirs: { analytics: fileURLToPath(new URL('../..', import.meta.url)) } })
   })
   afterAll(() => test.close())
   beforeEach(async () => {
@@ -33,7 +33,7 @@ describe('the MCP tools', () => {
       expect({ exposure, action: spec.action, readOnly: spec.readOnly, destructive: spec.destructive }).toEqual({ exposure: 'safe-for-ai', action: 'analytics.read', readOnly: true, destructive: undefined })
     }
     expect(analytics.permissions?.grants?.ai).toEqual(['analytics.read'])
-    expect(() => validatePlugin(analytics)).not.toThrow()
+    expect(() => validateModule(analytics)).not.toThrow()
   })
 
   it('refuse an actor without content.read', async () => {

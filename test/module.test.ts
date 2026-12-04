@@ -1,11 +1,11 @@
 import { fileURLToPath } from 'node:url'
-import { checkPluginTexts, folderProblems, validatePlugin } from '@shadestack/plugin-sdk/testing'
+import { checkModuleTexts, folderProblems, validateModule } from '@shadestack/module-sdk/testing'
 import { describe, expect, it } from 'vitest'
-import analytics from '../plugin.ts'
+import analytics from '../module.ts'
 
 describe('analytics manifest', () => {
   it('passes the loader checks', () => {
-    expect(() => validatePlugin(analytics)).not.toThrow()
+    expect(() => validateModule(analytics)).not.toThrow()
   })
 
   it('says why its head part needs no consent, and declares the category an owner may choose to ask for (SHADE decision 0017 point 6, analytics:0001 point 13)', () => {
@@ -19,6 +19,6 @@ describe('analytics manifest', () => {
   })
 
   it('has its texts in English and Dutch: admin texts and error messages', () => {
-    expect(checkPluginTexts(analytics, fileURLToPath(new URL('..', import.meta.url)))).toEqual([])
+    expect(checkModuleTexts(analytics, fileURLToPath(new URL('..', import.meta.url)))).toEqual([])
   })
 })

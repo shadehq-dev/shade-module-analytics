@@ -1,5 +1,5 @@
 import { lt } from 'drizzle-orm'
-import { definePlugin, getPluginSettings, localParts, readSiteSettings, requestRebuild } from '@shadestack/plugin-sdk/server'
+import { defineModule, getModuleSettings, localParts, readSiteSettings, requestRebuild } from '@shadestack/module-sdk/server'
 import { analyticsBreakdowns, analyticsCampaigns, analyticsDaily, analyticsGoals, analyticsGoalsDaily, analyticsPaths, analyticsReferrers, analyticsSeen, analyticsSites } from './server/analytics.sql.ts'
 import { routes } from './server/routes.ts'
 import { analyticsTools } from './server/mcp.ts'
@@ -10,10 +10,10 @@ export * from './shared/analytics.ts'
 
 /**
  * Analytics: page views of the site, and of other sites the business registers, counted by SHADE itself without
- * cookies (decision 0017; a plugin since decision 0017). Switched on like any plugin: while it is on, the
+ * cookies (decision 0017; a module since decision 0017). Switched on like any module: while it is on, the
  * site's pages send a page view (its site part's head) and the counts show under Analytics.
  */
-export default definePlugin({
+export default defineModule({
   name: 'analytics',
   version: '0.1.0',
   shade: '^0.1.0',
@@ -21,7 +21,7 @@ export default definePlugin({
   // What it may do (SHADE decision 0011): its public routes (the counter and its script) and the admin's, and hearing
   // its own settings saved (subscribe).
   capabilities: { http: {}, adminPlaces: {}, consent: {}, subscribe: {} },
-  // Its settings hook runs as the plugin itself (SHADE decision 0014), so it asks for the rebuild in its own name.
+  // Its settings hook runs as the module itself (SHADE decision 0014), so it asks for the rebuild in its own name.
   uses: ['rebuild.request'],
   // Its head part sends each page view to this instance, without cookies or anything kept about the visitor past the
   // day (analytics:0001 point 13), so the site asks no consent for it. An owner who prefers to ask anyway switches
@@ -35,14 +35,14 @@ export default definePlugin({
       purpose: 'consent.statistics.purpose'
     }],
     head: 'statistics',
-    askWhen: async ctx => (await getPluginSettings<{ askConsent?: boolean }>(ctx, 'analytics')).askConsent === true
+    askWhen: async ctx => (await getModuleSettings<{ askConsent?: boolean }>(ctx, 'analytics')).askConsent === true
   },
   settings: {
     fields: [{ kind: 'toggle', name: 'askConsent', label: 'analytics.settings.askConsent', help: 'analytics.settings.askConsentHelp', defaultValue: false }]
   },
 
   // The site's pages carry the banner and the head part as built, so a change of askConsent rebuilds them, as switching
-  // the plugin on or off does.
+  // the module on or off does.
   on: {
     'plugins.plugin.settings-changed': async (ctx, event) => {
       const { plugin, changed } = event.data
@@ -58,14 +58,14 @@ export default definePlugin({
   server: { routes },
 
   // Counted button and Counted link for the website editor (SHADE decision 0012; batch AN2): links that count a goal
-  // through their `data-goal` attribute, which the head part sends. Only while the website plugin is installed and on.
+  // through their `data-goal` attribute, which the head part sends. Only while the website module is installed and on.
   contributes: { website: { starters: STARTERS } },
 
   // Read-only tools for an AI assistant (AN6): the summary, the goals and the page paths, counts only.
   mcp: { tools: analyticsTools },
   permissions: {
     actions: ANALYTICS_ACTIONS,
-    // The AI's tools need an action the plugin grants to `ai`; admins hold it as they hold every action.
+    // The AI's tools need an action the module grants to `ai`; admins hold it as they hold every action.
     grants: { ai: ['analytics.read'] }
   },
 

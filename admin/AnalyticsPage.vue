@@ -4,7 +4,7 @@ import type { AnalyticsReport, AnalyticsSite } from '../shared/analytics'
 /**
  * Site analytics (decision 0017): page views and visitors per day, the most visited pages and the sites visitors
  * came from. Counted by SHADE itself, without cookies, so the site needs no cookie banner for it. Counting runs while
- * the plugin is on (Plugins; the site then rebuilds with its head part, decision 0017). Other sites can be counted
+ * the module is on (Modules; the site then rebuilds with its head part, decision 0017). Other sites can be counted
  * too (decision 0017): registered here with their address, they get a script tag; the picker shows one site at a time.
  * Built from the admin patterns (decision 0012 point 16): `PageHeader`, `StatCard`, `BarChart`, `RankList`,
  * `SectionLabel` and `CopyField`.
@@ -83,7 +83,7 @@ const { run: removeGoal } = useConfirmedAction<string>({
 const goalDays = (goal: AnalyticsReport['goals'][number]) =>
   report.value!.daily.map((row, index) => ({ day: row.day, count: goal.daily[index] ?? 0 })).filter(row => row.count > 0).reverse()
 
-// The admin's names reach a package's script, not its template (shade-plugin build): through a binding here.
+// The admin's names reach a package's script, not its template (shade-module build): through a binding here.
 const dateTime = (value: string) => formatDate(value)
 const number = (value: number) => new Intl.NumberFormat(locale.value).format(value)
 const dayLabel = (day: string) => new Intl.DateTimeFormat(locale.value, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${day}T00:00:00Z`))

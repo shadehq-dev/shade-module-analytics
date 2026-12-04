@@ -1,13 +1,13 @@
 import { randomBytes } from 'node:crypto'
 import { and, asc, count, desc, eq, gte, lte, ne, sql } from 'drizzle-orm'
 import * as z from 'zod'
-import { addDays, assertCan, conflict, countryOfIp, type DbOrTx, ipCountriesMonth, isBot, localParts, notFound, parseInput, isSitePath, primaryLanguage, readSiteSettings, recordAudit, type ServiceContext, teamMemberIdOf, accountApiUrl, validation } from '@shadestack/plugin-sdk/server'
+import { addDays, assertCan, conflict, countryOfIp, type DbOrTx, ipCountriesMonth, isBot, localParts, notFound, parseInput, isSitePath, primaryLanguage, readSiteSettings, recordAudit, type ServiceContext, teamMemberIdOf, accountApiUrl, validation } from '@shadestack/module-sdk/server'
 import { AnalyticsEvent, AnalyticsHit, AnalyticsQuery, PagePathsQuery, CreateAnalyticsGoalInput, CreateAnalyticsSiteInput, type AnalyticsReport, type AnalyticsSite } from '../shared/analytics.ts'
 import { analyticsBreakdowns, analyticsCampaigns, analyticsDaily, analyticsGoals, analyticsGoalsDaily, analyticsPaths, analyticsReferrers, analyticsSeen, analyticsSites } from './analytics.sql.ts'
 
 /*
  * Site analytics (decision 0017). The site's head part reports a page view (`recordHit`, public); editors read the
- * totals (`getAnalytics`). Counting happens while the plugin is on: its routes and head part go with its switch
+ * totals (`getAnalytics`). Counting happens while the module is on: its routes and head part go with its switch
  * (decision 0017). Privacy by construction:
  * - no cookies; no IP address or browser string is stored;
  * - a visitor is recognised for one day by a keyed hash of IP, browser, site and the date, so not across days. The
@@ -225,7 +225,7 @@ export async function recordHit(ctx: ServiceContext, input: z.input<typeof Analy
         })
     }
     if (site) await tx.update(analyticsSites).set({ lastHitAt: now }).where(eq(analyticsSites.id, site))
-    // Yesterday's hashes are deleted by the hourly 'visitors' purge (plugin.ts), not here: a delete across every site on
+    // Yesterday's hashes are deleted by the hourly 'visitors' purge (module.ts), not here: a delete across every site on
     // each hit made the first hits after midnight wait on each other.
   })
 }

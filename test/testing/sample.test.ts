@@ -1,8 +1,8 @@
 import { fileURLToPath } from 'node:url'
 import { and, eq, ne } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { tables, testInstance, type TestInstance } from '@shadestack/plugin-sdk/testing'
-import analytics from '../../plugin.ts'
+import { tables, testInstance, type TestInstance } from '@shadestack/module-sdk/testing'
+import analytics from '../../module.ts'
 import { analyticsDaily } from '../../server/analytics.sql.ts'
 import { getAnalytics } from '../../server/analytics.ts'
 import { seedSampleViews } from '../../testing/sample.ts'
@@ -11,7 +11,7 @@ describe('sample page views', () => {
   let test: TestInstance
 
   beforeAll(async () => {
-    test = await testInstance([analytics], { pluginDirs: { analytics: fileURLToPath(new URL('../..', import.meta.url)) } })
+    test = await testInstance([analytics], { moduleDirs: { analytics: fileURLToPath(new URL('../..', import.meta.url)) } })
     await test.owner.insert(tables.publicPaths).values([{ key: 'home:nl', path: '/' }, { key: 'about:nl', path: '/over-ons' }])
   }, 60_000)
   afterAll(() => test.close())

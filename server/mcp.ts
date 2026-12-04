@@ -1,4 +1,4 @@
-import { defineMcpTool, type PluginMcpTool, type PluginMcpToolSpec } from '@shadestack/plugin-sdk/server'
+import { defineMcpTool, type ModuleMcpTool, type ModuleMcpToolSpec } from '@shadestack/module-sdk/server'
 import * as z from 'zod'
 import { getAnalytics, getPagePaths, listAnalyticsSites } from './analytics.ts'
 
@@ -15,11 +15,11 @@ const Period = {
 }
 
 /** A tool, safe for the AI and read-only (core checks its action at load and before each call). */
-function tool<I extends z.ZodObject>(spec: Omit<PluginMcpToolSpec<I>, 'action' | 'readOnly'>): PluginMcpTool {
+function tool<I extends z.ZodObject>(spec: Omit<ModuleMcpToolSpec<I>, 'action' | 'readOnly'>): ModuleMcpTool {
   return defineMcpTool({ ...spec, action: 'analytics.read', readOnly: true })
 }
 
-export const analyticsTools: PluginMcpTool[] = [
+export const analyticsTools: ModuleMcpTool[] = [
   tool({
     name: 'analytics_summary',
     description: 'The website\'s visits over the last 7, 30 or 90 days, counted without cookies: page views and visitors (in total and per day; visitors are counted per day and added up), the most viewed pages, the sites and campaigns visitors came from, devices, countries, languages (the page\'s and the visitor\'s preferred one) and pages not found. Also lists the other sites counted, by id, for the site input. Counts only; there is nothing about individual visitors. Goals are in analytics_goals, the way from page to page in analytics_paths.',

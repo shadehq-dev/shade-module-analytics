@@ -1,4 +1,4 @@
-import { parseInput, type PluginRoute } from '@shadestack/plugin-sdk/server'
+import { parseInput, type ModuleRoute } from '@shadestack/module-sdk/server'
 import { AnalyticsEvent, AnalyticsHit, AnalyticsQuery, CreateAnalyticsGoalInput, CreateAnalyticsSiteInput } from '../shared/analytics.ts'
 import { createAnalyticsGoal, createAnalyticsSite, deleteAnalyticsGoal, deleteAnalyticsSite, getAnalytics, listAnalyticsSites, recordEvent, recordHit } from './analytics.ts'
 import { SCRIPT } from './script.ts'
@@ -9,7 +9,7 @@ const noContent = () => new Response(null, { status: 204 })
  * Thin: parse, call the service, answer. `public` routes are served at /api/v1/account/analytics/* (the site's head
  * part and other sites' script tags), the rest at /api/plugins/analytics/* (the admin).
  */
-export const routes: PluginRoute[] = [
+export const routes: ModuleRoute[] = [
   {
     // A page view. Sent with sendBeacon as text, so no CORS preflight. Answers 204 whatever the body (a malformed one
     // is ignored, not an error); 429 only when rate-limited. Another site's hits count only from its own origin.

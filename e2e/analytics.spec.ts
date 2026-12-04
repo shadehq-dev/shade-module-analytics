@@ -2,8 +2,8 @@ import { expect, test } from '@playwright/test'
 import { createTeamMember, openSection } from '@shadestack/e2e/helpers'
 
 /*
- * The admin, against SHADE's test instance with this plugin installed as a package (SHADE's e2e/plugin-config.ts).
- * Run with `pnpm test:e2e` after building SHADE. The plugin is switched on like any plugin.
+ * The admin, against SHADE's test instance with this module installed as a package (SHADE's e2e/module-config.ts).
+ * Run with `pnpm test:e2e` after building SHADE. The module is switched on like any module.
  */
 test.beforeEach(async ({ page }) => {
   expect((await page.request.put('/api/plugins/catalog/analytics/enabled', { data: { enabled: true } })).ok()).toBe(true)
@@ -197,7 +197,7 @@ test('lists its retention periods with SHADE’s, the visitors’ fixed at one d
 })
 
 test('counts nothing while switched off, and its screen goes', async ({ page }) => {
-  // Switching off keeps the counts, so the name is confirmed (as on the Plugins screen).
+  // Switching off keeps the counts, so the name is confirmed (as on the Modules screen).
   expect((await page.request.post('/api/plugins/catalog/analytics/turn-off')).ok()).toBe(true)
   await expect(async () => {
     const sent = await page.request.post('/api/v1/account/analytics/hit', { headers: { 'content-type': 'text/plain', 'user-agent': BROWSER }, data: JSON.stringify({ path: '/' }) })
@@ -205,7 +205,7 @@ test('counts nothing while switched off, and its screen goes', async ({ page }) 
   }).toPass({ timeout: 20_000 })
   expect((await page.request.get('/api/plugins/analytics/report')).status()).toBe(404)
   await page.goto('/')
-  // Nothing else is in Insights here, so its row goes with the plugin.
+  // Nothing else is in Insights here, so its row goes with the module.
   await expect(page.getByTestId('work-nav').getByRole('button', { name: 'Insights', exact: true })).toHaveCount(0)
 })
 

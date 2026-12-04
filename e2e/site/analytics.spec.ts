@@ -4,7 +4,7 @@ import { PREVIEW_FILE } from '@shadestack/e2e/site-paths'
 import { signIn } from '@shadestack/e2e/helpers'
 
 /*
- * The head part on SHADE's built site, with this plugin installed and on (SHADE's e2e/plugin-config.ts). Run with
+ * The head part on SHADE's built site, with this module installed and on (SHADE's e2e/module-config.ts). Run with
  * `pnpm test:site` after building SHADE.
  */
 

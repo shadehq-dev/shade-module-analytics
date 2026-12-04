@@ -1,11 +1,11 @@
-import { bound, el, kw, show, style, t, themeButton, tree, when } from '@shadestack/plugin-website/sdk'
+import { bound, el, kw, show, style, t, themeButton, tree, when } from '@shadestack/module-website/sdk'
 
 /*
- * The starter components this plugin gives the website editor (SHADE decision 0012; batch AN2): Counted button and
- * Counted link, a link that counts one of the admin's goals when it is clicked. The website plugin lists them on its
- * Components screen, while both plugins are on; an admin adds one to the library, where it is an ordinary component.
+ * The starter components this module gives the website editor (SHADE decision 0012; batch AN2): Counted button and
+ * Counted link, a link that counts one of the admin's goals when it is clicked. The website module lists them on its
+ * Components screen, while both modules are on; an admin adds one to the library, where it is an ordinary component.
  *
- * They count through the element's `data-goal` attribute, not through an island's route call: this plugin's head part
+ * They count through the element's `data-goal` attribute, not through an island's route call: this module's head part
  * (and the script other sites include) sends a beacon with the goal and the page's path when an element with
  * `data-goal`, or one inside it, is clicked. A beacon survives the page being left, needs no island, and knows the
  * page's path, which an island's binding can't read (`page` holds its languages only). The same attribute counts any
