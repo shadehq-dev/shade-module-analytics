@@ -66,7 +66,7 @@ const { data: report, status, error, refresh } = await useFetch<AnalyticsReport>
         variant="link"
         trailing-icon="i-lucide-arrow-right"
         class="px-0"
-        to="/plugins/analytics/analytics"
+        to="/modules/analytics/analytics"
         :label="t('analytics.widgets.visitsOpen')"
       />
     </div>

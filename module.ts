@@ -72,10 +72,10 @@ export default defineModule({
   admin: {
     locales: 'admin/locales',
     pages: [
-      { path: '/plugins/analytics/analytics', name: 'analytics', file: 'admin/AnalyticsPage.vue' }
+      { path: '/modules/analytics/analytics', name: 'analytics', file: 'admin/AnalyticsPage.vue' }
     ],
     sidebar: [
-      { label: 'analytics.sidebar', icon: 'i-lucide-chart-column', to: '/plugins/analytics/analytics', requires: 'content.read', section: 'insights' }
+      { label: 'analytics.sidebar', icon: 'i-lucide-chart-column', to: '/modules/analytics/analytics', requires: 'content.read', section: 'insights' }
     ],
     widgets: [
       {
