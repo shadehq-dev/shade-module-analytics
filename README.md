@@ -54,7 +54,7 @@ repository keeps that folder's history; earlier history is in SHADE's repository
   is sent when the click leaves the page, needs no interactive part, and works on any element the editor gives the
   attribute. The website editor gets two starter components for it, **Counted button** and **Counted link**: a link
   whose goal is set per use (`goal`, required).
-- **The screen**: *Analytics* in the admin (`/plugins/analytics/analytics`): views, visitors per day (a chart, and the
+- **The screen**: *Analytics* in the admin (`/modules/analytics/analytics`): views, visitors per day (a chart, and the
   same as a table), the most visited pages and where visitors came from, and the Goals card (each goal's count, its
   top 10 pages and its days), over 7, 30 or 90 days. Reading needs `content.read`, adding or removing sites and goals
   `settings.update`.
@@ -63,10 +63,10 @@ repository keeps that folder's history; earlier history is in SHADE's repository
 - **Switching off** stops counting and removes the script from the site with its next build; the counts stay.
 
 ## Working on it
-In the SHADE workspace (`shade-workspace`, with this repository at `plugins/analytics`), SHADE's `.env` lists it:
+In the SHADE workspace (`shade-workspace`, with this repository at `modules/analytics`), SHADE's `.env` lists it:
 
 ```
-SHADE_DEV_MODULES=../plugins/analytics
+SHADE_DEV_MODULES=../modules/analytics
 ```
 
 `pnpm dev` in the workspace then loads it as if it were installed: its routes, tables, admin page, texts and its
@@ -86,8 +86,8 @@ and `shade/apps/api`), Postgres (`SHADE_TEST_DATABASE_URL`) and Redis (SHADE's t
 
 ## Releasing it
 ```
-pnpm package                                           # dist/analytics-<version>.shade-plugin.json
-pnpm exec shade-module sign dist/analytics-<version>.shade-plugin.json --name <key name> --key <private key file>
+pnpm package                                           # dist/analytics-<version>.shade-module.json
+pnpm exec shade-module sign dist/analytics-<version>.shade-module.json --name <key name> --key <private key file>
 ```
 
 An instance installs the signed package on its Modules screen when it trusts the key (`SHADE_TRUSTED_MODULE_KEYS`).

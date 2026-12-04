@@ -49,7 +49,7 @@ test('shows the campaigns page views arrived with', async ({ page }) => {
   })
   expect(sent.status()).toBe(204)
 
-  await page.goto('/plugins/analytics/analytics')
+  await page.goto('/modules/analytics/analytics')
   const row = page.getByTestId('analytics-campaigns').getByRole('listitem').filter({ hasText: campaign })
   await expect(row).toContainText('show-hn / social')
   await expect(row.locator('[data-slot="value"]')).toHaveText('1')
@@ -69,7 +69,7 @@ test('shows from which page of a site visitors went to which', async ({ page }) 
   })
   expect(sent.status()).toBe(204)
 
-  await page.goto('/plugins/analytics/analytics')
+  await page.goto('/modules/analytics/analytics')
   await page.getByRole('combobox', { name: 'Site' }).click()
   await page.getByRole('option', { name: `Docs ${stamp}` }).click()
   const row = page.getByTestId('analytics-paths').getByRole('row').filter({ hasText: '/compare/wordpress' })
@@ -87,7 +87,7 @@ test('shows page views by device and language, and credits the country data', as
   })
   expect(sent.status()).toBe(204)
 
-  await page.goto('/plugins/analytics/analytics')
+  await page.goto('/modules/analytics/analytics')
   await expect(page.getByTestId('analytics-devices').getByRole('listitem').filter({ hasText: 'Tablet' })).toBeVisible()
   // Only the primary codes are kept: en-GB counts as English.
   await expect(page.getByTestId('analytics-languages').getByRole('row').filter({ hasText: 'English' }).filter({ hasText: 'German' })).toBeVisible()
@@ -123,7 +123,7 @@ test('gives an AI client its read-only tools over MCP', async ({ page }) => {
 test('counts the page views of another registered site', async ({ page }) => {
   const stamp = Date.now()
   const origin = `https://shop-${stamp}.example.test`
-  await page.goto('/plugins/analytics/analytics')
+  await page.goto('/modules/analytics/analytics')
   const card = page.getByTestId('analytics-sites')
   await card.getByRole('button', { name: 'Add a site' }).click()
   await card.getByLabel('Name').fill(`Shop ${stamp}`)
@@ -167,7 +167,7 @@ test('counts a goal the admin defined, and refuses one it did not', async ({ pag
   })
   expect((await send(goal)).status()).toBe(404)
 
-  await page.goto('/plugins/analytics/analytics')
+  await page.goto('/modules/analytics/analytics')
   const card = page.getByTestId('analytics-goals')
   await card.getByRole('button', { name: 'Add a goal' }).click()
   await card.getByLabel('Name').fill(goal)
@@ -212,7 +212,7 @@ test('counts nothing while switched off, and its screen goes', async ({ page }) 
 test('says so when the other sites cannot be loaded, with a retry', async ({ page }) => {
   let failing = true
   await page.route('**/api/packages/analytics/sites', route => (failing && route.request().method() === 'GET' ? route.fulfill({ status: 500, json: { error: { code: 'INTERNAL', message: 'Something went wrong' } } }) : route.fallback()))
-  await page.goto('/plugins/analytics/analytics')
+  await page.goto('/modules/analytics/analytics')
   const card = page.getByTestId('analytics-sites')
   await expect(card.getByRole('alert')).toContainText('This could not be loaded.')
   // No "add a site" while the list is unknown.
@@ -230,7 +230,7 @@ test('says so when the browser refuses to copy a script tag', async ({ page }) =
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new DOMException('Write permission denied.', 'NotAllowedError')) } })
   })
-  await page.goto('/plugins/analytics/analytics')
+  await page.goto('/modules/analytics/analytics')
   const card = page.getByTestId('analytics-sites')
   await card.locator('li', { hasText: `Refused ${stamp}` }).getByRole('button', { name: 'Copy' }).click()
   await expect(page.getByText('Could not copy: select the script tag and copy it yourself.').first()).toBeVisible()
