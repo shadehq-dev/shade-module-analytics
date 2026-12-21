@@ -80,9 +80,9 @@ pnpm test:e2e    # its admin in a browser: SHADE's test instance with this plugi
 pnpm test:site   # its head part on SHADE's built site
 ```
 
-The browser tests need SHADE built first (`pnpm --dir ../../shade build`, or `pnpm build` in `shade/apps/admin`
+The browser tests need SHADE built first (`pnpm --dir ../../shade build`, or `pnpm build` in `shade/apps/dash`
 and `shade/apps/api`), Postgres (`SHADE_TEST_DATABASE_URL`) and Redis (SHADE's test Redis, which starts on its own while Docker runs; or `E2E_REDIS_URL`). Its Dutch error messages are in
-`admin/locales/errors.nl.json`, next to its admin texts.
+`dash/locales/errors.nl.json`, next to its admin texts.
 
 ## Releasing it
 ```
@@ -147,7 +147,7 @@ What [Analytics (module)](https://docs.shadehq.dev/guide/modules/analytics) in t
     bound to the `link` and `goal` properties.
   - `site/Head.astro` and `site/index.ts`: the head part (`SiteHeadProps`), a beacon to the hit route, and one to the
     event route for each click on a `data-goal` element; not in previews.
-  - `admin/AnalyticsPage.vue` and `admin/locales/{en,nl,errors.nl}.json`.
+  - `dash/AnalyticsPage.vue` and `dash/locales/{en,nl,errors.nl}.json`.
 - In SHADE: nothing of it. Core dropped the tables it had (and the old `service_settings` row) when analytics left; the module's own
   migration creates them. `analytics` is among the module names
   core never uses (`scripts/installed-module-names.mjs`).
