@@ -20,7 +20,7 @@ export default defineModule({
   description: 'Page views without cookies: of the site, and of other sites with a script tag.',
   // What it may do (SHADE decision 0011): its public routes (the counter and its script) and the admin's, and hearing
   // its own settings saved (subscribe).
-  capabilities: { http: {}, adminPlaces: {}, consent: {}, subscribe: {} },
+  capabilities: { http: {}, dashPlaces: {}, consent: {}, subscribe: {} },
   // Its settings hook runs as the module itself (SHADE decision 0014), so it asks for the rebuild in its own name.
   uses: ['rebuild.request'],
   // Its head part sends each page view to this instance, without cookies or anything kept about the visitor past the
