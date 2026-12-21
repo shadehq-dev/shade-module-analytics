@@ -103,7 +103,7 @@ const deviceName = (device: string) => ['phone', 'tablet', 'desktop'].includes(d
 <template>
   <UDashboardPanel id="analytics">
     <template #header>
-      <AdminTopBar :title="t('analytics.title')" />
+      <DashTopBar :title="t('analytics.title')" />
     </template>
 
     <template #body>
