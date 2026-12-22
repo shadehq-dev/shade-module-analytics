@@ -69,10 +69,10 @@ export default defineModule({
     grants: { ai: ['analytics.read'] }
   },
 
-  admin: {
-    locales: 'admin/locales',
+  dash: {
+    locales: 'dash/locales',
     pages: [
-      { path: '/modules/analytics/analytics', name: 'analytics', file: 'admin/AnalyticsPage.vue' }
+      { path: '/modules/analytics/analytics', name: 'analytics', file: 'dash/AnalyticsPage.vue' }
     ],
     sidebar: [
       { label: 'analytics.sidebar', icon: 'i-lucide-chart-column', to: '/modules/analytics/analytics', requires: 'content.read', section: 'insights' }
@@ -82,7 +82,7 @@ export default defineModule({
         id: 'visits',
         label: 'analytics.widgets.visits',
         description: 'analytics.widgets.visitsDescription',
-        file: 'admin/VisitsWidget.vue',
+        file: 'dash/VisitsWidget.vue',
         requires: 'content.read',
         size: 'medium',
         sizes: ['small', 'medium', 'wide'],
